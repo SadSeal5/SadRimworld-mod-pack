@@ -15,11 +15,13 @@ namespace SadSeal.Core.Modules
         public virtual int Order => 100;
         public virtual bool DefaultEnabled => true;
         public virtual bool IsEnabled { get; set; }
+        public virtual bool DesiredEnabled { get; set; }
         public virtual string ScribeTag => Id.ToLowerInvariant();
 
         protected ModModule()
         {
             IsEnabled = DefaultEnabled;
+            DesiredEnabled = DefaultEnabled;
         }
 
         public virtual void Initialize(Harmony harmony)

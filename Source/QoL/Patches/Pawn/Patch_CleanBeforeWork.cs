@@ -79,7 +79,8 @@ namespace SadSeal.MegaMod.QoL.Patches.Pawn
 
             if (primaryFilth == null) return null;
 
-            Job cleanJob = JobMaker.MakeJob(JobDefOf.Clean, primaryFilth);
+            Job cleanJob = JobMaker.MakeJob(JobDefOf.Clean);
+            cleanJob.AddQueuedTarget(TargetIndex.A, primaryFilth);
             int queued = 0;
             for (int i = 0; i < candidateFilth.Count; i++)
             {

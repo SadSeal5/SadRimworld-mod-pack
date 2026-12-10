@@ -28,7 +28,6 @@ namespace SadSeal.MegaMod.Genes.Jobs
         {
             this.FailOnDespawnedNullOrForbidden(AssemblerIndex);
             this.FailOnBurningImmobile(AssemblerIndex);
-            this.FailOnDespawnedNullOrForbidden(NeutroamineIndex);
             this.FailOn(() =>
             {
                 Thing building = job.GetTarget(AssemblerIndex).Thing;
@@ -42,6 +41,7 @@ namespace SadSeal.MegaMod.Genes.Jobs
             });
 
             yield return Toils_Goto.GotoThing(NeutroamineIndex, PathEndMode.ClosestTouch)
+                .FailOnDespawnedNullOrForbidden(NeutroamineIndex)
                 .FailOnSomeonePhysicallyInteracting(NeutroamineIndex);
 
             yield return Toils_Haul.StartCarryThing(NeutroamineIndex, putRemainderInQueue: false, subtractNumTakenFromJobCount: true, failIfStackCountLessThanJobCount: false);

@@ -12,6 +12,11 @@ namespace SadSeal.MegaMod.Medical.Autopsy
             {
                 return false;
             }
+            if (recipe?.defName == "SadMedical_AutopsyCorpseMechanoid" &&
+                MedicalModule.ModSettings?.ExtractMechanoidParts != true)
+            {
+                return false;
+            }
             return base.AvailableOnNow(thing, part);
         }
 
@@ -48,11 +53,11 @@ namespace SadSeal.MegaMod.Medical.Autopsy
                     }
                 }
 
-                if (corpse != null)
+                if (corpse != null && AutopsyHelper.CanPerformAutopsy(billDoer, corpse))
                 {
                     StripCorpseSafely(corpse, billDoer);
-                    AutopsyHelper.PerformAutopsy(billDoer, corpse, medicineUsed);
-                    if (!corpse.Destroyed)
+                    bool performed = AutopsyHelper.PerformAutopsy(billDoer, corpse, medicineUsed);
+                    if (performed && !corpse.Destroyed)
                     {
                         corpse.Destroy(DestroyMode.Vanish);
                     }
@@ -108,12 +113,17 @@ namespace SadSeal.MegaMod.Medical.Autopsy
 
         public override void ConsumeIngredient(Thing ingredient, RecipeDef recipe, Map map)
         {
-            if (ingredient is Corpse)
+            if (ingredient == null || ingredient is Corpse)
             {
                 // Defer destruction of corpse until Notify_IterationCompleted so inner pawn body parts remain intact
                 return;
             }
             if (MedicalModule.Instance?.IsEnabled != true || MedicalModule.ModSettings?.EnableAutopsy != true)
+            {
+                return;
+            }
+            if (recipe?.defName == "SadMedical_AutopsyCorpseMechanoid" &&
+                MedicalModule.ModSettings?.ExtractMechanoidParts != true)
             {
                 return;
             }

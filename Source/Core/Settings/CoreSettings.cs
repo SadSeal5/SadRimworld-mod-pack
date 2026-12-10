@@ -11,10 +11,15 @@ namespace SadSeal.Core.Settings
             {
                 foreach (var module in ModuleManager.Modules)
                 {
-                    bool enabled = module.IsEnabled;
+                    bool enabled = module.DesiredEnabled;
                     string key = "enable" + module.Id;
                     Scribe_Values.Look(ref enabled, key, module.DefaultEnabled);
-                    module.IsEnabled = enabled;
+                    module.DesiredEnabled = enabled;
+                    if (!ModuleManager.IsInitialized)
+                    {
+                        // Lock runtime IsEnabled to the startup-loaded value.
+                        module.IsEnabled = enabled;
+                    }
                 }
             }
         }

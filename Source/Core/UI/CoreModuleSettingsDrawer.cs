@@ -37,14 +37,14 @@ namespace SadSeal.Core.UI
             // Dynamic checkboxes for discovered modules
             foreach (var module in modules)
             {
-                bool enabled = module.IsEnabled;
+                bool enabled = module.DesiredEnabled;
                 string label = module.DisplayNameKey.CanTranslate() ? module.DisplayNameKey.Translate().Resolve() : module.Id;
                 string tooltip = module.DescriptionKey.CanTranslate() ? module.DescriptionKey.Translate().Resolve() : null;
 
                 listing.CheckboxLabeled(label, ref enabled, tooltip);
-                if (enabled != module.IsEnabled)
+                if (enabled != module.DesiredEnabled)
                 {
-                    module.IsEnabled = enabled;
+                    module.DesiredEnabled = enabled;
                 }
                 listing.Gap(6f);
             }
@@ -62,7 +62,7 @@ namespace SadSeal.Core.UI
             {
                 foreach (var module in modules)
                 {
-                    module.IsEnabled = true;
+                    module.DesiredEnabled = true;
                 }
             }
 
@@ -70,7 +70,7 @@ namespace SadSeal.Core.UI
             {
                 foreach (var module in modules)
                 {
-                    module.IsEnabled = false;
+                    module.DesiredEnabled = false;
                 }
             }
 

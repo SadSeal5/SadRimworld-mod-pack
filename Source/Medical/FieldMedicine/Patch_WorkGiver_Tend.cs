@@ -16,7 +16,7 @@ namespace SadSeal.MegaMod.Medical.FieldMedicine
             var settings = MedicalModule.ModSettings;
             if (settings == null || !settings.EnableFieldMedicine) return;
 
-            if (patient == null || doctor == null || patient.Dead || patient.health == null) return;
+            if (patient == null || doctor == null || doctor.Faction == null || patient.Dead || patient.health == null) return;
             if (patient.Drafted) return;
 
             // Never tend hostile enemies or wild aggressive threats in the field

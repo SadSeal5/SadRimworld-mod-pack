@@ -14,8 +14,8 @@ namespace SadSeal.Core.Registry
         private static readonly Dictionary<string, IModModule> modulesById = new Dictionary<string, IModModule>(StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<Assembly> patchedAssemblies = new HashSet<Assembly>();
         private static bool discovered = false;
-        private static bool initialized = false;
 
+        public static bool IsInitialized { get; private set; }
         public static IReadOnlyList<IModModule> Modules => modules;
 
         public static bool TryMarkAssemblyPatched(Assembly asm)
@@ -78,6 +78,7 @@ namespace SadSeal.Core.Registry
                                     }
 
                                     module.IsEnabled = module.DefaultEnabled;
+                                    module.DesiredEnabled = module.DefaultEnabled;
                                     moduleList.Add(module);
                                 }
                             }
@@ -119,8 +120,8 @@ namespace SadSeal.Core.Registry
 
         public static void InitializeAll(Harmony harmony)
         {
-            if (initialized) return;
-            initialized = true;
+            if (IsInitialized) return;
+            IsInitialized = true;
 
             patchedAssemblies.Add(typeof(SadSealCoreMod).Assembly);
 
@@ -184,8 +185,6 @@ namespace SadSeal.Core.Registry
         {
             foreach (var module in modules)
             {
-                if (!module.IsEnabled) continue;
-
                 try
                 {
                     module.OnGameEnded();

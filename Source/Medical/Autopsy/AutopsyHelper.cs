@@ -20,18 +20,49 @@ namespace SadSeal.MegaMod.Medical.Autopsy
             { "Nose", "Nose" }
         };
 
-        public static void PerformAutopsy(Pawn billDoer, Corpse corpse, Thing medicineUsed = null)
+        public static bool CanPerformAutopsy(Pawn billDoer, Corpse corpse)
         {
-            if (billDoer == null || corpse == null || corpse.InnerPawn == null) return;
+            if (billDoer == null || corpse == null || corpse.Destroyed || corpse.InnerPawn == null)
+            {
+                return false;
+            }
 
-            if (MedicalModule.Instance?.IsEnabled != true) return;
+            if (MedicalModule.Instance?.IsEnabled != true)
+            {
+                return false;
+            }
+
             var settings = MedicalModule.ModSettings;
-            if (settings == null || !settings.EnableAutopsy) return;
+            if (settings == null || !settings.EnableAutopsy)
+            {
+                return false;
+            }
 
+            Pawn pawn = corpse.InnerPawn;
+            if (billDoer.Map == null || pawn.health?.hediffSet == null)
+            {
+                return false;
+            }
+
+            if (pawn.RaceProps?.IsMechanoid == true && !settings.ExtractMechanoidParts)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        public static bool PerformAutopsy(Pawn billDoer, Corpse corpse, Thing medicineUsed = null)
+        {
+            if (!CanPerformAutopsy(billDoer, corpse))
+            {
+                return false;
+            }
+
+            var settings = MedicalModule.ModSettings;
             Pawn pawn = corpse.InnerPawn;
             Map map = billDoer.Map;
             IntVec3 pos = billDoer.Position;
-            if (map == null || pawn.health?.hediffSet == null) return;
 
             float doctorSkill = billDoer.skills?.GetSkill(SkillDefOf.Medicine)?.Level ?? 5f;
             float baseChance = settings.AutopsySuccessBaseChance + (doctorSkill * settings.AutopsySkillFactor);
@@ -40,7 +71,9 @@ namespace SadSeal.MegaMod.Medical.Autopsy
             float medicineBonus = 0f;
             if (medicineUsed != null)
             {
-                float potency = medicineUsed.GetStatValue(StatDefOf.MedicalPotency);
+                float potency = medicineUsed.Destroyed
+                    ? medicineUsed.def.GetStatValueAbstract(StatDefOf.MedicalPotency, medicineUsed.Stuff)
+                    : medicineUsed.GetStatValue(StatDefOf.MedicalPotency);
                 // Scaled bonus based on potency: herbal (+2.5%), industrial (+12.5%), ultratech (+27.5%)
                 medicineBonus = (potency - 0.5f) * 0.25f;
             }
@@ -53,10 +86,8 @@ namespace SadSeal.MegaMod.Medical.Autopsy
             float successChance = Mathf.Clamp(baseChance + medicineBonus, 0.40f, 0.98f);
             int extractedCount = 0;
 
-            if (pawn.RaceProps.IsMechanoid)
+            if (pawn.RaceProps?.IsMechanoid == true)
             {
-                if (!settings.ExtractMechanoidParts) return;
-
                 // Mechanoid extraction
                 int steelAmount = Mathf.RoundToInt(pawn.BodySize * 15f * successChance);
                 int plasteelAmount = Mathf.RoundToInt(pawn.BodySize * 8f * successChance);
@@ -86,7 +117,7 @@ namespace SadSeal.MegaMod.Medical.Autopsy
 
                 Messages.Message("MegaMod_AutopsyMechanoidSuccess".Translate(billDoer.LabelShort, corpse.LabelShort, extractedCount),
                     MessageTypeDefOf.PositiveEvent, false);
-                return;
+                return true;
             }
 
             // 1. Extract Bionics and Artificial Implants
@@ -94,7 +125,7 @@ namespace SadSeal.MegaMod.Medical.Autopsy
             for (int i = 0; i < hediffs.Count; i++)
             {
                 Hediff h = hediffs[i];
-                if (h?.def == null) continue;
+                if (h?.def == null || !pawn.health.hediffSet.hediffs.Contains(h)) continue;
 
                 bool isAddedPart = h is Hediff_AddedPart;
                 bool isImplant = h is Hediff_Implant;
@@ -117,18 +148,22 @@ namespace SadSeal.MegaMod.Medical.Autopsy
                 {
                     if (Rand.Value < (settings.AutopsyBionicExtractChance * successChance))
                     {
-                        Thing bionic = ThingMaker.MakeThing(dropDef);
+                        ThingDef stuff = dropDef.MadeFromStuff ? GenStuff.DefaultStuffFor(dropDef) : null;
+                        Thing bionic = ThingMaker.MakeThing(dropDef, stuff);
                         GenPlace.TryPlaceThing(bionic, pos, map, ThingPlaceMode.Near);
                         extractedCount++;
                     }
 
-                    if (isAddedPart && h.Part != null)
+                    BodyPartRecord addedPart = isAddedPart ? h.Part : null;
+                    // Remove added part before adding MissingBodyPart because Hediff_AddedPart.PostRemoved restores the part.
+                    pawn.health.RemoveHediff(h);
+
+                    if (addedPart != null)
                     {
-                        Hediff_MissingPart missing = (Hediff_MissingPart)HediffMaker.MakeHediff(HediffDefOf.MissingBodyPart, pawn, h.Part);
+                        Hediff_MissingPart missing = (Hediff_MissingPart)HediffMaker.MakeHediff(HediffDefOf.MissingBodyPart, pawn, addedPart);
                         missing.IsFresh = false;
                         pawn.health.hediffSet.AddDirect(missing);
                     }
-                    pawn.health.RemoveHediff(h);
                 }
             }
 
@@ -141,6 +176,7 @@ namespace SadSeal.MegaMod.Medical.Autopsy
                     BodyPartRecord part = notMissingParts[i];
                     if (part == null || part.def == null) continue;
                     if (pawn.health.hediffSet.GetPartHealth(part) <= 0f) continue;
+                    if (HasAddedPartOnSelfOrAncestor(pawn.health.hediffSet, part)) continue;
 
                     ThingDef organDef = part.def.spawnThingOnRemoved;
                     if (organDef == null && OrganDefMapping.TryGetValue(part.def.defName, out string mapped))
@@ -160,7 +196,8 @@ namespace SadSeal.MegaMod.Medical.Autopsy
                     {
                         if (Rand.Value < successChance)
                         {
-                            Thing organ = ThingMaker.MakeThing(organDef);
+                            ThingDef stuff = organDef.MadeFromStuff ? GenStuff.DefaultStuffFor(organDef) : null;
+                            Thing organ = ThingMaker.MakeThing(organDef, stuff);
                             GenPlace.TryPlaceThing(organ, pos, map, ThingPlaceMode.Near);
                             extractedCount++;
                         }
@@ -183,6 +220,24 @@ namespace SadSeal.MegaMod.Medical.Autopsy
                 Messages.Message("MegaMod_AutopsyFailed".Translate(billDoer.LabelShort, corpse.LabelShort),
                     MessageTypeDefOf.NeutralEvent, false);
             }
+
+            return true;
+        }
+
+        private static bool HasAddedPartOnSelfOrAncestor(HediffSet hediffSet, BodyPartRecord part)
+        {
+            List<Hediff> hediffs = hediffSet.hediffs;
+            for (BodyPartRecord cursor = part; cursor != null; cursor = cursor.parent)
+            {
+                for (int i = 0; i < hediffs.Count; i++)
+                {
+                    if (hediffs[i] is Hediff_AddedPart && hediffs[i].Part == cursor)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
     }
 }

@@ -8,6 +8,23 @@ namespace SadSeal.Common.UI
 {
     public static class SadUI
     {
+        private static readonly Dictionary<float, string> multiplierLabels = new Dictionary<float, string>();
+        private static readonly Dictionary<float, string> floatLabels = new Dictionary<float, string>();
+
+        private static string GetCachedLabel(Dictionary<float, string> cache, float value, string format, string suffix)
+        {
+            if (!cache.TryGetValue(value, out string label))
+            {
+                if (cache.Count >= 256)
+                {
+                    cache.Clear();
+                }
+                label = value.ToString(format, CultureInfo.InvariantCulture) + suffix;
+                cache[value] = label;
+            }
+            return label;
+        }
+
         public static void DrawHeader(Listing_Standard listing, string titleKey, string descKey = null)
         {
             if (listing == null) return;
@@ -80,7 +97,7 @@ namespace SadSeal.Common.UI
                 }
                 else
                 {
-                    resetText = "Reset".CanTranslate() ? "Reset".Translate().Resolve() : "Reset";
+                    resetText = "ResetButton".CanTranslate() ? "ResetButton".Translate().Resolve() : "Reset";
                 }
 
                 if (Widgets.ButtonText(resetRect, resetText))
@@ -143,40 +160,21 @@ namespace SadSeal.Common.UI
             Action<float> onChanged,
             float labelWidth = 240f)
         {
-            float textWidth = 70f;
-            float sliderWidth = rowRect.width - labelWidth - textWidth - 20f;
-
-            Rect labelRect = new Rect(rowRect.x, rowRect.y, labelWidth, rowRect.height);
-            Widgets.Label(labelRect, label);
-
-            Rect sliderRect = new Rect(rowRect.x + labelWidth + 5f, rowRect.y + 4f, sliderWidth, rowRect.height - 8f);
             float roundStep = (max - min) > 100f ? 50f : 1f;
-            float newSliderValue = Widgets.HorizontalSlider(sliderRect, currentValue, min, max, false, null, min.ToString("F0"), max.ToString("F0"), roundStep);
-
-            if (Math.Abs(newSliderValue - currentValue) > 0.01f)
-            {
-                float rounded = Mathf.Round(newSliderValue);
-                buffer = rounded.ToString("F0", CultureInfo.InvariantCulture);
-                onChanged?.Invoke(rounded);
-            }
-
-            Rect textRect = new Rect(rowRect.x + labelWidth + sliderWidth + 15f, rowRect.y + 2f, textWidth, 26f);
-            if (buffer == null)
-            {
-                buffer = currentValue.ToString("F0", CultureInfo.InvariantCulture);
-            }
-
-            string newText = Widgets.TextField(textRect, buffer);
-            if (newText != buffer)
-            {
-                buffer = newText;
-                if (float.TryParse(newText, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) ||
-                    float.TryParse(newText, NumberStyles.Float, CultureInfo.CurrentCulture, out parsed))
-                {
-                    float clamped = Mathf.Clamp(parsed, min, max);
-                    onChanged?.Invoke(clamped);
-                }
-            }
+            DrawFloatRowCore(
+                rowRect,
+                label,
+                currentValue,
+                min,
+                max,
+                ref buffer,
+                onChanged,
+                labelWidth,
+                70f,
+                roundStep,
+                "0.##",
+                GetCachedLabel(floatLabels, min, "0.##", string.Empty),
+                GetCachedLabel(floatLabels, max, "0.##", string.Empty));
         }
 
         public static void DrawMultiplierRow(
@@ -189,36 +187,80 @@ namespace SadSeal.Common.UI
             float max = 100f,
             float labelWidth = 240f)
         {
-            float textWidth = 65f;
+            DrawFloatRowCore(
+                rowRect,
+                label,
+                currentValue,
+                min,
+                max,
+                ref buffer,
+                onChanged,
+                labelWidth,
+                65f,
+                0.05f,
+                "0.##",
+                GetCachedLabel(multiplierLabels, min, "0.##", "x"),
+                GetCachedLabel(multiplierLabels, max, "0.##", "x"));
+        }
+
+        private static void DrawFloatRowCore(
+            Rect rowRect,
+            string label,
+            float currentValue,
+            float min,
+            float max,
+            ref string buffer,
+            Action<float> onChanged,
+            float labelWidth,
+            float textWidth,
+            float roundStep,
+            string valueFormat,
+            string minLabel,
+            string maxLabel)
+        {
             float sliderWidth = rowRect.width - labelWidth - textWidth - 20f;
 
             Rect labelRect = new Rect(rowRect.x, rowRect.y, labelWidth, rowRect.height);
             Widgets.Label(labelRect, label);
 
             Rect sliderRect = new Rect(rowRect.x + labelWidth + 5f, rowRect.y + 4f, sliderWidth, rowRect.height - 8f);
-            float newSliderValue = Widgets.HorizontalSlider(sliderRect, currentValue, min, max, false, null, $"{min:0.##}x", $"{max:0.##}x", 0.05f);
+            // Pass roundTo: -1f so HorizontalSlider does not snap arbitrary typed floats on idle frames.
+            float newSliderValue = Widgets.HorizontalSlider(sliderRect, currentValue, min, max, false, null, minLabel, maxLabel, -1f);
 
-            if (Math.Abs(newSliderValue - currentValue) > 0.001f)
+            if (Math.Abs(newSliderValue - currentValue) > 0.0001f)
             {
-                float rounded = Mathf.Round(newSliderValue * 100f) / 100f;
-                buffer = rounded.ToString("0.##", CultureInfo.InvariantCulture);
-                onChanged?.Invoke(rounded);
+                float rounded = Mathf.Round(newSliderValue / roundStep) * roundStep;
+                if (roundStep < 1f)
+                {
+                    rounded = (float)Math.Round(rounded, 2);
+                }
+                rounded = Mathf.Clamp(rounded, min, max);
+                if (Math.Abs(rounded - currentValue) > 0.0001f)
+                {
+                    buffer = rounded.ToString(valueFormat, CultureInfo.InvariantCulture);
+                    onChanged?.Invoke(rounded);
+                }
             }
 
             Rect textRect = new Rect(rowRect.x + labelWidth + sliderWidth + 15f, rowRect.y + 2f, textWidth, 26f);
             if (buffer == null)
             {
-                buffer = currentValue.ToString("0.##", CultureInfo.InvariantCulture);
+                buffer = currentValue.ToString(valueFormat, CultureInfo.InvariantCulture);
             }
 
             string newText = Widgets.TextField(textRect, buffer);
             if (newText != buffer)
             {
                 buffer = newText;
-                if (float.TryParse(newText, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) ||
-                    float.TryParse(newText, NumberStyles.Float, CultureInfo.CurrentCulture, out parsed))
+                if ((float.TryParse(newText, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) ||
+                     float.TryParse(newText, NumberStyles.Float, CultureInfo.CurrentCulture, out parsed)) &&
+                    !float.IsNaN(parsed))
                 {
                     float clamped = Mathf.Clamp(parsed, min, max);
+                    if (clamped != parsed)
+                    {
+                        buffer = clamped.ToString(valueFormat, CultureInfo.InvariantCulture);
+                    }
                     onChanged?.Invoke(clamped);
                 }
             }

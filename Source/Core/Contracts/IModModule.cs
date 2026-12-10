@@ -10,6 +10,7 @@ namespace SadSeal.Core.Contracts
         string DescriptionKey { get; }
         int Order { get; }
         bool IsEnabled { get; set; }
+        bool DesiredEnabled { get; set; }
         bool DefaultEnabled { get; }
         string ScribeTag { get; }
         void Initialize(Harmony harmony);

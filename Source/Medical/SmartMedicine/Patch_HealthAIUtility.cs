@@ -17,16 +17,22 @@ namespace SadSeal.MegaMod.Medical.SmartMedicine
             var settings = MedicalModule.ModSettings;
             if (settings == null) return;
 
-            MedicalCareCategory care = patient.playerSettings?.medCare ?? MedicalCareCategory.NoMeds;
+            MedicalCareCategory care = GetMedicalCareCategory(healer, patient);
             if ((int)care <= (int)MedicalCareCategory.NoMeds) return;
             if (Medicine.GetMedicineCountToFullyHeal(patient) <= 0) return;
 
             // 1. Field Medicine: If healer has no medicine, check patient's inventory
-            if (!onlyUseInventory && settings.EnableFieldMedicine && settings.FieldMedicineUsePatientInventory)
+            if (!onlyUseInventory &&
+                patient != healer &&
+                settings.EnableFieldMedicine &&
+                settings.FieldMedicineUsePatientInventory)
             {
                 if (__result == null && patient.inventory?.innerContainer != null)
                 {
-                    Thing patientMed = FindBestMedicineInContainer(patient.inventory.innerContainer, patient);
+                    Thing patientMed = FindHighestPotencyMedicineInContainer(
+                        patient.inventory.innerContainer,
+                        care,
+                        float.PositiveInfinity);
                     if (patientMed != null)
                     {
                         __result = patientMed;
@@ -37,17 +43,20 @@ namespace SadSeal.MegaMod.Medical.SmartMedicine
             // 2. Smart Medicine rules
             if (__result != null && settings.EnableSmartMedicine)
             {
-                // If selected medicine is Glitterworld medicine
-                if (__result.def == ThingDefOf.MedicineUltratech)
+                bool isUltratech = __result.def == ThingDefOf.MedicineUltratech;
+                bool isIndustrial = __result.def == ThingDefOf.MedicineIndustrial;
+
+                if (isUltratech || (isIndustrial && settings.SaveBestMedicineForLethal))
                 {
                     bool isDangerous = IsInCriticalCondition(patient, settings.LethalBleedRateThreshold);
                     bool shouldDowngrade = !isDangerous &&
-                        (settings.NoGlitterOnScratches || settings.SaveBestMedicineForLethal);
+                        (isUltratech
+                            ? (settings.NoGlitterOnScratches || settings.SaveBestMedicineForLethal)
+                            : settings.SaveBestMedicineForLethal);
 
                     if (shouldDowngrade)
                     {
-                        // Trivial scratch/bruise or minor ailment: do not waste glitterworld medicine!
-                        Thing lowerTier = FindLowerTierMedicine(healer, patient, onlyUseInventory, settings);
+                        Thing lowerTier = FindDowngradeMedicine(healer, patient, onlyUseInventory, settings, care, isUltratech);
                         if (lowerTier != null)
                         {
                             __result = lowerTier;
@@ -57,22 +66,39 @@ namespace SadSeal.MegaMod.Medical.SmartMedicine
             }
         }
 
-        private static Thing FindBestMedicineInContainer(ThingOwner container, Pawn patient)
+        private static MedicalCareCategory GetMedicalCareCategory(Pawn healer, Pawn patient)
         {
-            MedicalCareCategory care = patient.playerSettings?.medCare ?? MedicalCareCategory.NoMeds;
-            return FindHighestPotencyMedicineInContainer(container, care, lowerTierOnly: false, ultratechPotency: 0f);
+            if (patient?.playerSettings != null)
+            {
+                return patient.playerSettings.medCare;
+            }
+
+            if (patient?.Faction != null &&
+                !patient.Faction.HostileTo(Faction.OfPlayer) &&
+                (healer == null || !patient.HostileTo(healer)))
+            {
+                return MedicalCareCategory.HerbalOrWorse;
+            }
+
+            return MedicalCareCategory.NoMeds;
         }
 
-        private static bool IsLowerTierMedicine(Thing item, MedicalCareCategory care, float ultratechPotency)
+        private static bool IsMedicineEligible(Thing item, MedicalCareCategory care, float maxPotency)
         {
-            return item?.def != null &&
-                   item.def.IsMedicine &&
-                   item.def != ThingDefOf.MedicineUltratech &&
-                   item.GetStatValue(StatDefOf.MedicalPotency) < ultratechPotency &&
-                   MedicalCareUtility.AllowsMedicine(care, item.def);
+            if (item?.def == null || !item.def.IsMedicine || !MedicalCareUtility.AllowsMedicine(care, item.def))
+            {
+                return false;
+            }
+
+            if (float.IsPositiveInfinity(maxPotency))
+            {
+                return true;
+            }
+
+            return item.GetStatValue(StatDefOf.MedicalPotency) < maxPotency;
         }
 
-        private static Thing FindHighestPotencyMedicineInContainer(ThingOwner container, MedicalCareCategory care, bool lowerTierOnly, float ultratechPotency)
+        private static Thing FindHighestPotencyMedicineInContainer(ThingOwner container, MedicalCareCategory care, float maxPotency)
         {
             if (container == null) return null;
 
@@ -82,17 +108,12 @@ namespace SadSeal.MegaMod.Medical.SmartMedicine
             for (int i = 0; i < container.Count; i++)
             {
                 Thing item = container[i];
-                if (item?.def == null || !item.def.IsMedicine || !MedicalCareUtility.AllowsMedicine(care, item.def))
+                if (!IsMedicineEligible(item, care, maxPotency))
                 {
                     continue;
                 }
 
                 float potency = item.GetStatValue(StatDefOf.MedicalPotency);
-                if (lowerTierOnly && (item.def == ThingDefOf.MedicineUltratech || potency >= ultratechPotency))
-                {
-                    continue;
-                }
-
                 if (potency > bestPotency)
                 {
                     bestPotency = potency;
@@ -108,18 +129,18 @@ namespace SadSeal.MegaMod.Medical.SmartMedicine
             var hediffSet = patient.health.hediffSet;
             if (hediffSet == null) return false;
 
-            // Check bleed rate
             if (hediffSet.BleedRateTotal >= bleedRateThreshold)
             {
                 return true;
             }
 
-            // Check deadly disease or infection
             List<Hediff> hediffs = hediffSet.hediffs;
             for (int i = 0; i < hediffs.Count; i++)
             {
                 Hediff h = hediffs[i];
-                if (h.def.lethalSeverity > 0f && (h.Severity >= 0.40f || h.CurStage?.lifeThreatening == true))
+                if (h?.def != null &&
+                    h.def.lethalSeverity > 0f &&
+                    (h.Severity >= 0.40f || h.CurStage?.lifeThreatening == true))
                 {
                     return true;
                 }
@@ -128,31 +149,65 @@ namespace SadSeal.MegaMod.Medical.SmartMedicine
             return false;
         }
 
-        private static Thing FindLowerTierMedicine(Pawn healer, Pawn patient, bool onlyUseInventory, MedicalSettings settings)
+        private static Thing FindDowngradeMedicine(
+            Pawn healer,
+            Pawn patient,
+            bool onlyUseInventory,
+            MedicalSettings settings,
+            MedicalCareCategory care,
+            bool fromUltratech)
         {
-            MedicalCareCategory care = patient?.playerSettings?.medCare ?? MedicalCareCategory.NoMeds;
-            float ultratechPotency = ThingDefOf.MedicineUltratech != null
-                ? ThingDefOf.MedicineUltratech.GetStatValueAbstract(StatDefOf.MedicalPotency)
-                : 1.6f;
+            if (settings.SaveBestMedicineForLethal)
+            {
+                float industrialPotency = ThingDefOf.MedicineIndustrial != null
+                    ? ThingDefOf.MedicineIndustrial.GetStatValueAbstract(StatDefOf.MedicalPotency)
+                    : 1.0f;
 
-            // Check healer inventory for highest-potency lower-tier medicine
-            Thing healerMed = FindHighestPotencyMedicineInContainer(healer?.inventory?.innerContainer, care, lowerTierOnly: true, ultratechPotency);
+                Thing herbalOrLower = FindLowerTierMedicine(healer, patient, onlyUseInventory, settings, care, industrialPotency);
+                if (herbalOrLower != null)
+                {
+                    return herbalOrLower;
+                }
+            }
+
+            if (fromUltratech)
+            {
+                float ultratechPotency = ThingDefOf.MedicineUltratech != null
+                    ? ThingDefOf.MedicineUltratech.GetStatValueAbstract(StatDefOf.MedicalPotency)
+                    : 1.6f;
+
+                return FindLowerTierMedicine(healer, patient, onlyUseInventory, settings, care, ultratechPotency);
+            }
+
+            return null;
+        }
+
+        private static Thing FindLowerTierMedicine(
+            Pawn healer,
+            Pawn patient,
+            bool onlyUseInventory,
+            MedicalSettings settings,
+            MedicalCareCategory care,
+            float maxPotency)
+        {
+            Thing healerMed = FindHighestPotencyMedicineInContainer(healer?.inventory?.innerContainer, care, maxPotency);
             if (healerMed != null)
             {
                 return healerMed;
             }
 
-            // Check patient inventory only when allowed and Field Medicine patient inventory is enabled
-            if (!onlyUseInventory && settings.EnableFieldMedicine && settings.FieldMedicineUsePatientInventory)
+            if (!onlyUseInventory &&
+                patient != healer &&
+                settings.EnableFieldMedicine &&
+                settings.FieldMedicineUsePatientInventory)
             {
-                Thing patientMed = FindHighestPotencyMedicineInContainer(patient?.inventory?.innerContainer, care, lowerTierOnly: true, ultratechPotency);
+                Thing patientMed = FindHighestPotencyMedicineInContainer(patient?.inventory?.innerContainer, care, maxPotency);
                 if (patientMed != null)
                 {
                     return patientMed;
                 }
             }
 
-            // If not restricted to inventory, search map nearby
             if (!onlyUseInventory && healer != null && healer.Map != null)
             {
                 TraverseParms traverseParams = TraverseParms.For(healer);
@@ -160,10 +215,10 @@ namespace SadSeal.MegaMod.Medical.SmartMedicine
                     healer.Position,
                     healer.Map,
                     healer.Map.listerThings.ThingsMatching(ThingRequest.ForGroup(ThingRequestGroup.Medicine)),
-                    Verse.AI.PathEndMode.ClosestTouch,
+                    PathEndMode.ClosestTouch,
                     traverseParams,
-                    30f,
-                    t => IsLowerTierMedicine(t, care, ultratechPotency) &&
+                    9999f,
+                    t => IsMedicineEligible(t, care, maxPotency) &&
                          !t.IsForbidden(healer) && healer.CanReserve(t, 10, 1)
                 );
                 if (found != null)

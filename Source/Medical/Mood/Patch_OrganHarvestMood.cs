@@ -24,7 +24,9 @@ namespace SadSeal.MegaMod.Medical.Mood
                 name.IndexOf("OrganHarvested", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 name.IndexOf("MyOrganHarvested", StringComparison.OrdinalIgnoreCase) >= 0)
             {
-                __result *= settings.HarvestMoodPenaltyMultiplier;
+                __result = settings.HarvestMoodPenaltyMultiplier <= 0f
+                    ? 0f
+                    : __result * settings.HarvestMoodPenaltyMultiplier;
             }
         }
     }
