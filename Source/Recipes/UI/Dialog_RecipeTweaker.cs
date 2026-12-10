@@ -12,7 +12,8 @@ namespace SadSeal.MegaMod.Recipes.UI
     {
         public string ThingDefName;
         public string Label;
-        public int Count;
+        public float Count = 1f;
+        public string CountBuffer;
         public bool IsFilter;
         public List<string> FilterDefNames;
     }
@@ -20,16 +21,18 @@ namespace SadSeal.MegaMod.Recipes.UI
     public class Dialog_RecipeTweaker : Window
     {
         public override Vector2 InitialSize => new Vector2(980f, 680f);
-        private const float LEFT_W = 290f, ROW_H = 26f, HDR_H = 24f, SEARCH_H = 28f, GAP = 6f, BTN_H = 32f, LBL_W = 104f, SPINNER_W = 26f, COUNT_W = 44f;
+        private const float LEFT_W = 290f, ROW_H = 26f, HDR_H = 24f, SEARCH_H = 28f, GAP = 6f, BTN_H = 32f, LBL_W = 104f, SPINNER_W = 26f, COUNT_W = 44f, ING_ROW_H = 30f;
         private static readonly Color ColHeader = new Color(0.13f, 0.13f, 0.13f, 1f), ColRowAlt = new Color(0.1f, 0.1f, 0.1f, 0.35f), ColSelected = new Color(0.3f, 0.2f, 0.04f, 1f), ColGray = new Color(0.6f, 0.6f, 0.6f, 1f);
 
         private Vector2 _listScroll;
+        private Vector2 _ingScrollPos;
         private float _totalListH;
         private string _searchText = string.Empty, _prevSearch;
         private List<ModRecipeGroup> _currentFiltered;
         private RecipeDef _selected;
 
-        private string _editLabel, _editWork;
+        private string _editLabel, _editWork, _initialWorkText;
+        private float _baselineWorkAmount;
         private bool _editDisabled;
         private bool _ingredientsDirty;
         private List<WorkingIngredient> _workingIngredients = new List<WorkingIngredient>();
@@ -49,10 +52,17 @@ namespace SadSeal.MegaMod.Recipes.UI
 
             if (Widgets.ButtonText(new Rect(inRect.x, inRect.y, 160f, 30f), "MegaMod_Recipe_AddCustom".Translate()))
             {
-                Find.WindowStack.Add(new Dialog_CreateCustomRecipe(() =>
+                if (RecipesModule.Instance?.IsEnabled != true)
                 {
-                    RefreshFilter();
-                }));
+                    Messages.Message("MegaMod_Disabled".Translate(), MessageTypeDefOf.RejectInput, false);
+                }
+                else
+                {
+                    Find.WindowStack.Add(new Dialog_CreateCustomRecipe(() =>
+                    {
+                        RefreshFilter();
+                    }));
+                }
             }
 
             Text.Font = GameFont.Medium;
@@ -184,48 +194,38 @@ namespace SadSeal.MegaMod.Recipes.UI
                     {
                         ThingDefName = td.defName,
                         Label = td.LabelCap,
-                        Count = 1
+                        Count = 1f,
+                        CountBuffer = "1"
                     });
                     _ingredientsDirty = true;
                 }));
             }
             y += 30f;
 
-            float listH = rect.height - (y - rect.y) - (BTN_H + GAP * 2);
+            float listH = Mathf.Max(0f, rect.height - (y - rect.y) - (BTN_H + GAP * 2));
             var ingR = new Rect(rect.x, y, w, listH);
             Widgets.DrawMenuSection(ingR);
 
-            float iy = ingR.y + 4f;
+            var ingOutR = ingR.ContractedBy(4f);
+            float totalIngH = _workingIngredients.Count * ING_ROW_H;
+            float ingViewW = ingOutR.width - (totalIngH > ingOutR.height ? 16f : 0f);
+            var ingViewR = new Rect(0f, 0f, ingViewW, totalIngH);
+
+            Widgets.BeginScrollView(ingOutR, ref _ingScrollPos, ingViewR);
+            float visTop = _ingScrollPos.y;
+            float visBot = _ingScrollPos.y + ingOutR.height;
+
             for (int i = 0; i < _workingIngredients.Count; i++)
             {
+                float iy = i * ING_ROW_H;
+                if (iy + ING_ROW_H <= visTop || iy >= visBot) continue;
+
                 var ing = _workingIngredients[i];
-                var rowR = new Rect(ingR.x + 4f, iy, ingR.width - 8f, 28f);
+                var rowR = new Rect(0f, iy, ingViewR.width, 28f);
                 if (i % 2 == 1) Widgets.DrawBoxSolid(rowR, ColRowAlt);
 
                 Widgets.Label(new Rect(rowR.x + 4f, iy + 4f, rowR.width - 240f, 22f), ing.Label);
-
-                if (Widgets.ButtonText(new Rect(rowR.x + rowR.width - 210f, iy + 2f, SPINNER_W, 24f), "-"))
-                {
-                    if (ing.Count > 1)
-                    {
-                        ing.Count--;
-                        _ingredientsDirty = true;
-                    }
-                }
-
-                string cntStr = Widgets.TextField(new Rect(rowR.x + rowR.width - 180f, iy + 2f, COUNT_W, 24f), ing.Count.ToString());
-                if (int.TryParse(cntStr, out int nc))
-                {
-                    int clamped = Mathf.Max(1, nc);
-                    if (clamped != ing.Count) _ingredientsDirty = true;
-                    ing.Count = clamped;
-                }
-
-                if (Widgets.ButtonText(new Rect(rowR.x + rowR.width - 132f, iy + 2f, SPINNER_W, 24f), "+"))
-                {
-                    ing.Count++;
-                    _ingredientsDirty = true;
-                }
+                DrawIngredientCountControls(rowR, ing, 210f, ref _ingredientsDirty);
 
                 if (Widgets.ButtonText(new Rect(rowR.x + rowR.width - 70f, iy + 2f, 65f, 24f), "MegaMod_Delete".Translate()))
                 {
@@ -233,8 +233,9 @@ namespace SadSeal.MegaMod.Recipes.UI
                     _ingredientsDirty = true;
                     i--;
                 }
-                iy += 30f;
             }
+
+            Widgets.EndScrollView();
 
             float by = rect.y + rect.height - BTN_H;
             if (Widgets.ButtonText(new Rect(rect.x, by, 120f, BTN_H), "MegaMod_Save".Translate())) SaveChanges();
@@ -290,7 +291,9 @@ namespace SadSeal.MegaMod.Recipes.UI
         private void SelectRecipe(RecipeDef r)
         {
             _selected = r;
-            if (!CustomRecipeManager.IsCustomRecipe(r.defName))
+            _ingScrollPos = Vector2.zero;
+            bool isCustom = CustomRecipeManager.IsCustomRecipe(r.defName);
+            if (!isCustom)
             {
                 RecipePatchApplier.EnsureVanillaSaved(r);
             }
@@ -298,14 +301,13 @@ namespace SadSeal.MegaMod.Recipes.UI
 
             _editLabel = tw.newLabel ?? r.LabelCap.ToString();
 
-            float currentWork = r.workAmount;
-            if (currentWork < 0f && r.products != null && r.products.Count > 0 && r.products[0].thingDef != null)
-            {
-                currentWork = r.products[0].thingDef.GetStatValueAbstract(StatDefOf.WorkToMake);
-            }
-            if (currentWork < 0f) currentWork = 450f;
-
-            _editWork = (tw.newWorkAmount >= 0f ? tw.newWorkAmount : currentWork).ToString("F0");
+            float rawVanillaWork = !isCustom && RecipePatchApplier.VanillaSnapshots.TryGetValue(r.defName, out var workSnap)
+                ? workSnap.WorkAmount
+                : r.workAmount;
+            _baselineWorkAmount = GetEffectiveWorkAmount(r, rawVanillaWork);
+            float displayWork = tw.newWorkAmount >= 0f ? tw.newWorkAmount : _baselineWorkAmount;
+            _initialWorkText = displayWork.ToString("0.##", CultureInfo.InvariantCulture);
+            _editWork = _initialWorkText;
             _editDisabled = tw.disabled;
 
             _workingIngredients.Clear();
@@ -315,11 +317,13 @@ namespace SadSeal.MegaMod.Recipes.UI
                 for (int i = 0; i < tw.customIngredients.Count; i++)
                 {
                     var s = tw.customIngredients[i];
+                    float count = Mathf.Max(0.01f, s.count);
                     _workingIngredients.Add(new WorkingIngredient
                     {
                         ThingDefName = s.thingDefName,
                         Label = s.filterLabel,
-                        Count = s.count,
+                        Count = count,
+                        CountBuffer = count.ToString("0.##", CultureInfo.InvariantCulture),
                         IsFilter = s.isFilter,
                         FilterDefNames = s.filterDefNames != null ? new List<string>(s.filterDefNames) : new List<string>()
                     });
@@ -330,6 +334,7 @@ namespace SadSeal.MegaMod.Recipes.UI
                 for (int i = 0; i < r.ingredients.Count; i++)
                 {
                     var ing = r.ingredients[i];
+                    float count = Mathf.Max(0.01f, ing.GetBaseCount());
                     if (ing.IsFixedIngredient)
                     {
                         var td = ing.FixedIngredient;
@@ -337,7 +342,8 @@ namespace SadSeal.MegaMod.Recipes.UI
                         {
                             ThingDefName = td?.defName,
                             Label = td?.LabelCap ?? ing.filter.Summary,
-                            Count = (int)ing.GetBaseCount()
+                            Count = count,
+                            CountBuffer = count.ToString("0.##", CultureInfo.InvariantCulture)
                         });
                     }
                     else
@@ -348,7 +354,8 @@ namespace SadSeal.MegaMod.Recipes.UI
                         {
                             ThingDefName = null,
                             Label = ing.filter.Summary,
-                            Count = (int)ing.GetBaseCount(),
+                            Count = count,
+                            CountBuffer = count.ToString("0.##", CultureInfo.InvariantCulture),
                             IsFilter = true,
                             FilterDefNames = ing.filter.AllowedThingDefs.Select(d => d.defName).ToList()
                         });
@@ -357,9 +364,25 @@ namespace SadSeal.MegaMod.Recipes.UI
             }
         }
 
+        private static float GetEffectiveWorkAmount(RecipeDef r, float rawWorkAmount)
+        {
+            float work = rawWorkAmount;
+            if (work < 0f && r.products != null && r.products.Count > 0 && r.products[0].thingDef != null)
+            {
+                work = r.products[0].thingDef.GetStatValueAbstract(StatDefOf.WorkToMake);
+            }
+            if (work < 0f) work = 450f;
+            return work;
+        }
+
         private void SaveChanges()
         {
             if (_selected == null) return;
+            if (RecipesModule.Instance?.IsEnabled != true)
+            {
+                Messages.Message("MegaMod_Disabled".Translate(), MessageTypeDefOf.RejectInput, false);
+                return;
+            }
 
             if (!TryParseFloat(_editWork, out var wp) || wp <= 0f)
             {
@@ -386,11 +409,14 @@ namespace SadSeal.MegaMod.Recipes.UI
                     for (int i = 0; i < _workingIngredients.Count; i++)
                     {
                         var wi = _workingIngredients[i];
+                        float count = Mathf.Max(0.01f, wi.Count);
+                        wi.Count = count;
+                        wi.CountBuffer = count.ToString("0.##", CultureInfo.InvariantCulture);
                         customData.ingredients.Add(new SavedIngredient
                         {
                             thingDefName = wi.ThingDefName,
                             filterLabel = wi.Label,
-                            count = wi.Count,
+                            count = count,
                             isFilter = wi.IsFilter,
                             filterDefNames = wi.FilterDefNames != null ? new List<string>(wi.FilterDefNames) : new List<string>()
                         });
@@ -412,7 +438,14 @@ namespace SadSeal.MegaMod.Recipes.UI
                 }
 
                 RecipePatchApplier.VanillaSnapshots.Remove(_selected.defName);
-                CustomRecipeManager.BuildAndRegister(customData, true);
+                if (CustomRecipeManager.BuildAndRegister(customData, true) == null)
+                {
+                    Messages.Message("MegaMod_Recipe_ErrNoProduct".Translate(), MessageTypeDefOf.RejectInput, false);
+                    return;
+                }
+
+                _initialWorkText = customData.workAmount.ToString("0.##", CultureInfo.InvariantCulture);
+                _editWork = _initialWorkText;
             }
             else
             {
@@ -427,7 +460,13 @@ namespace SadSeal.MegaMod.Recipes.UI
                                !string.Equals(_editLabel, vanillaLabel, StringComparison.OrdinalIgnoreCase))
                     ? _editLabel
                     : null;
-                tw.newWorkAmount = wp;
+
+                bool workTextChanged = !string.Equals(_editWork?.Trim(), _initialWorkText, StringComparison.Ordinal);
+                if (workTextChanged)
+                {
+                    tw.newWorkAmount = Mathf.Abs(wp - _baselineWorkAmount) < 0.001f ? -1f : wp;
+                }
+
                 tw.disabled = _editDisabled;
 
                 // Only rebuild the ingredient list when the user actually changed it.
@@ -440,11 +479,14 @@ namespace SadSeal.MegaMod.Recipes.UI
                     for (int i = 0; i < _workingIngredients.Count; i++)
                     {
                         var wi = _workingIngredients[i];
+                        float count = Mathf.Max(0.01f, wi.Count);
+                        wi.Count = count;
+                        wi.CountBuffer = count.ToString("0.##", CultureInfo.InvariantCulture);
                         tw.customIngredients.Add(new SavedIngredient
                         {
                             thingDefName = wi.ThingDefName,
                             filterLabel = wi.Label,
-                            count = wi.Count,
+                            count = count,
                             isFilter = wi.IsFilter,
                             filterDefNames = wi.FilterDefNames != null ? new List<string>(wi.FilterDefNames) : new List<string>()
                         });
@@ -452,23 +494,90 @@ namespace SadSeal.MegaMod.Recipes.UI
                 }
 
                 RecipePatchApplier.ApplyTweak(_selected, tw);
+                RecipeCache.Rebuild();
+                float savedDisplayWork = tw.newWorkAmount >= 0f ? tw.newWorkAmount : _baselineWorkAmount;
+                _initialWorkText = savedDisplayWork.ToString("0.##", CultureInfo.InvariantCulture);
+                _editWork = _initialWorkText;
             }
 
             _ingredientsDirty = false;
             settings.PruneVanilla();
             settings.Write();
-            Messages.Message("MegaMod_Recipe_Updated".Translate(_selected.LabelCap), MessageTypeDefOf.PositiveEvent, false);
+            RefreshFilter();
+            if (RecipesModule.Instance?.IsEnabled == true)
+            {
+                Messages.Message("MegaMod_Recipe_Updated".Translate(_selected.LabelCap), MessageTypeDefOf.PositiveEvent, false);
+            }
         }
 
-        private static bool TryParseFloat(string text, out float value)
+        internal static void DrawIngredientCountControls(Rect rowR, WorkingIngredient ing, float minusOffsetFromRight, ref bool dirty)
         {
-            return float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) ||
-                   float.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value);
+            float baseX = rowR.x + rowR.width - minusOffsetFromRight;
+            float y = rowR.y + 2f;
+
+            if (Widgets.ButtonText(new Rect(baseX, y, SPINNER_W, 24f), "-"))
+            {
+                float step = ing.Count > 1f ? 1f : 0.1f;
+                float next = Mathf.Max(0.01f, (float)Math.Round(ing.Count - step, 2));
+                if (Math.Abs(next - ing.Count) > 0.0001f)
+                {
+                    ing.Count = next;
+                    ing.CountBuffer = next.ToString("0.##", CultureInfo.InvariantCulture);
+                    dirty = true;
+                }
+            }
+
+            if (ing.CountBuffer == null)
+            {
+                ing.CountBuffer = Mathf.Max(0.01f, ing.Count).ToString("0.##", CultureInfo.InvariantCulture);
+            }
+
+            string cntStr = Widgets.TextField(new Rect(baseX + 30f, y, COUNT_W, 24f), ing.CountBuffer);
+            if (cntStr != ing.CountBuffer)
+            {
+                ing.CountBuffer = cntStr;
+                if (TryParseFloat(cntStr, out float nc))
+                {
+                    float clamped = Mathf.Max(0.01f, nc);
+                    if (Math.Abs(clamped - ing.Count) > 0.0001f)
+                    {
+                        ing.Count = clamped;
+                        dirty = true;
+                    }
+                }
+            }
+
+            if (Widgets.ButtonText(new Rect(baseX + 78f, y, SPINNER_W, 24f), "+"))
+            {
+                float step = ing.Count < 1f ? 0.1f : 1f;
+                float next = ing.Count < 1f
+                    ? Mathf.Min(1f, (float)Math.Round(ing.Count + step, 2))
+                    : (float)Math.Round(ing.Count + step, 2);
+                if (Math.Abs(next - ing.Count) > 0.0001f)
+                {
+                    ing.Count = next;
+                    ing.CountBuffer = next.ToString("0.##", CultureInfo.InvariantCulture);
+                    dirty = true;
+                }
+            }
+        }
+
+        internal static bool TryParseFloat(string text, out float value)
+        {
+            return (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) ||
+                    float.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value)) &&
+                   !float.IsNaN(value) &&
+                   !float.IsInfinity(value);
         }
 
         private void ResetToFactory()
         {
             if (_selected == null) return;
+            if (RecipesModule.Instance?.IsEnabled != true)
+            {
+                Messages.Message("MegaMod_Disabled".Translate(), MessageTypeDefOf.RejectInput, false);
+                return;
+            }
             if (CustomRecipeManager.IsCustomRecipe(_selected.defName))
             {
                 Messages.Message("MegaMod_Recipe_CannotResetCustom".Translate(), MessageTypeDefOf.RejectInput, false);
@@ -477,6 +586,8 @@ namespace SadSeal.MegaMod.Recipes.UI
             RecipePatchApplier.ResetToVanilla(_selected);
             RecipesModule.ModSettings.tweaks.RemoveAll(t => t.recipeDefName == _selected.defName);
             RecipesModule.ModSettings.Write();
+            RecipeCache.Rebuild();
+            RefreshFilter();
             SelectRecipe(_selected);
             Messages.Message("MegaMod_Recipe_ResetSuccess".Translate(_selected.LabelCap), MessageTypeDefOf.PositiveEvent, false);
         }

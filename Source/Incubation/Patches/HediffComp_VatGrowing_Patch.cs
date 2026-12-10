@@ -13,7 +13,7 @@ namespace SadSeal.MegaMod.Incubation.Patches
         [HarmonyPostfix]
         public static void Postfix(ref string __result)
         {
-            if (IncubationModule.Instance.IsEnabled)
+            if (IncubationModule.Instance?.IsEnabled == true && IncubationModule.Settings != null)
             {
                 float mult = IncubationModule.Settings.childSpeedMultiplier;
                 int totalSpeed = Mathf.RoundToInt(20f * mult);

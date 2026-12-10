@@ -105,6 +105,7 @@ namespace SadSeal.MegaMod.Genes
         public void EnqueueSingleGene(GeneDef gene, int neutroCost, float work)
         {
             if (gene == null) return;
+            if (GenesModule.ModSettings?.AllowArchiteGenes == false && gene.biostatArc > 0) return;
             EnqueueOrder(new GeneSynthesisOrder(gene, neutroCost, work));
         }
 
@@ -125,6 +126,7 @@ namespace SadSeal.MegaMod.Genes
             if (xenotype == null || xenotype.genes == null || xenotype.genes.Count == 0) return;
             List<GeneDef> validGenes = xenotype.genes.Where(g => g != null).ToList();
             if (validGenes.Count == 0) return;
+            if (GenesModule.ModSettings?.AllowArchiteGenes == false && validGenes.Any(g => g.biostatArc > 0)) return;
 
             string label = $"{xenotype.LabelCap} ({"GeneSynthesis_CombinedPack".Translate()})";
             GeneSynthesisOrder order = new GeneSynthesisOrder(validGenes, label, totalCost, totalWork, isCombinedPack: true, sourceXenotype: xenotype);
@@ -166,13 +168,17 @@ namespace SadSeal.MegaMod.Genes
             FinishCurrentOrder();
         }
 
-        public void CancelCurrentOrder()
+        private void DropStoredMaterials()
         {
-            if (innerContainer != null && innerContainer.Count > 0 && parent.Spawned && parent.Map != null)
+            if (innerContainer != null && innerContainer.Count > 0 && parent != null && parent.Spawned && parent.Map != null)
             {
                 innerContainer.TryDropAll(parent.Position, parent.Map, ThingPlaceMode.Near);
             }
-            innerContainer?.Clear();
+        }
+
+        public void CancelCurrentOrder()
+        {
+            DropStoredMaterials();
 
             if (OrderQueue != null && OrderQueue.Count > 0)
             {
@@ -182,11 +188,7 @@ namespace SadSeal.MegaMod.Genes
 
         public void CancelAllOrders()
         {
-            if (innerContainer != null && innerContainer.Count > 0 && parent.Spawned && parent.Map != null)
-            {
-                innerContainer.TryDropAll(parent.Position, parent.Map, ThingPlaceMode.Near);
-            }
-            innerContainer?.Clear();
+            DropStoredMaterials();
 
             OrderQueue?.Clear();
         }

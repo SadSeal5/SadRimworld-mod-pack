@@ -13,7 +13,9 @@ namespace SadSeal.MegaMod.Recipes.UI
         private readonly Action<List<string>> _onConfirm;
         private readonly HashSet<string> _selected;
         private string _search = string.Empty;
+        private string _prevSearch;
         private Vector2 _scroll = Vector2.zero;
+        private readonly List<ResearchProjectDef> _matches = new List<ResearchProjectDef>();
         private static List<ResearchProjectDef> _allProjects;
 
         public Dialog_ResearchPicker(IEnumerable<string> initialSelected, Action<List<string>> onConfirm)
@@ -29,6 +31,17 @@ namespace SadSeal.MegaMod.Recipes.UI
                 _allProjects = new List<ResearchProjectDef>(DefDatabase<ResearchProjectDef>.AllDefsListForReading);
                 _allProjects.Sort((a, b) => string.Compare(a.LabelCap.ToString(), b.LabelCap.ToString(), StringComparison.OrdinalIgnoreCase));
             }
+            RebuildMatches();
+        }
+
+        private void RebuildMatches()
+        {
+            _prevSearch = _search;
+            _matches.Clear();
+            for (int i = 0; i < _allProjects.Count; i++)
+            {
+                if (MatchesSearch(_allProjects[i])) _matches.Add(_allProjects[i]);
+            }
         }
 
         public override void DoWindowContents(Rect inRect)
@@ -38,13 +51,18 @@ namespace SadSeal.MegaMod.Recipes.UI
             Text.Font = GameFont.Small;
 
             _search = Widgets.TextField(new Rect(inRect.x, inRect.y + 34f, inRect.width, 28f), _search);
+            if (_search != _prevSearch)
+            {
+                _scroll = Vector2.zero;
+                RebuildMatches();
+            }
 
             float actionY = inRect.y + 66f;
             if (Widgets.ButtonText(new Rect(inRect.x, actionY, 110f, 26f), "MegaMod_SelectAll".Translate()))
             {
-                for (int i = 0; i < _allProjects.Count; i++)
+                for (int i = 0; i < _matches.Count; i++)
                 {
-                    if (MatchesSearch(_allProjects[i])) _selected.Add(_allProjects[i].defName);
+                    _selected.Add(_matches[i].defName);
                 }
             }
             if (Widgets.ButtonText(new Rect(inRect.x + 116f, actionY, 120f, 26f), "MegaMod_ClearAll".Translate()))
@@ -56,19 +74,19 @@ namespace SadSeal.MegaMod.Recipes.UI
             float listH = inRect.height - (listY - inRect.y) - 40f;
             var outRect = new Rect(inRect.x, listY, inRect.width, listH);
 
-            var matches = new List<ResearchProjectDef>();
-            for (int i = 0; i < _allProjects.Count; i++)
-            {
-                if (MatchesSearch(_allProjects[i])) matches.Add(_allProjects[i]);
-            }
-
-            var viewRect = new Rect(0f, 0f, inRect.width - 16f, matches.Count * 28f);
+            const float rowStep = 28f;
+            var viewRect = new Rect(0f, 0f, inRect.width - 16f, _matches.Count * rowStep);
             Widgets.BeginScrollView(outRect, ref _scroll, viewRect);
 
-            for (int i = 0; i < matches.Count; i++)
+            float visTop = _scroll.y;
+            float visBot = _scroll.y + outRect.height;
+            for (int i = 0; i < _matches.Count; i++)
             {
-                var rp = matches[i];
-                var rowR = new Rect(0f, i * 28f, viewRect.width, 26f);
+                float y = i * rowStep;
+                if (y + rowStep <= visTop || y >= visBot) continue;
+
+                var rp = _matches[i];
+                var rowR = new Rect(0f, y, viewRect.width, 26f);
                 if (i % 2 == 1) Widgets.DrawBoxSolid(rowR, new Color(0.1f, 0.1f, 0.1f, 0.35f));
                 if (Mouse.IsOver(rowR)) Widgets.DrawHighlight(rowR);
 

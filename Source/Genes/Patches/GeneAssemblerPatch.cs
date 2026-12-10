@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using RimWorld;
@@ -132,7 +133,7 @@ namespace SadSeal.MegaMod.Genes.Patches
         [HarmonyPostfix]
         public static string Postfix(string __result, Building_GeneAssembler __instance)
         {
-            if (__instance == null || !__instance.Spawned) return __result;
+            if (__instance == null || !__instance.Spawned || GenesModule.Instance?.IsEnabled != true) return __result;
 
             CompGeneSynthesizer comp = __instance.GetComp<CompGeneSynthesizer>();
             if (comp == null || !comp.IsSynthesizing || comp.TargetGene == null) return __result;
@@ -140,7 +141,13 @@ namespace SadSeal.MegaMod.Genes.Patches
             string extra = comp.CompInspectStringExtra();
             if (string.IsNullOrEmpty(extra)) return __result;
 
-            return string.IsNullOrEmpty(__result) ? extra : __result + "\n" + extra;
+            if (string.IsNullOrEmpty(__result)) return extra;
+
+            string normResult = __result.Replace("\r\n", "\n");
+            string normExtra = extra.Replace("\r\n", "\n");
+            if (normResult.IndexOf(normExtra, StringComparison.Ordinal) >= 0) return __result;
+
+            return __result + "\n" + extra;
         }
     }
 }

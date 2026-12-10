@@ -1,6 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection;
+using HarmonyLib;
 using RimWorld;
+using UnityEngine;
 using Verse;
 
 namespace SadSeal.MegaMod.Recipes
@@ -19,8 +22,17 @@ namespace SadSeal.MegaMod.Recipes
     public static class RecipePatchApplier
     {
         private static readonly FieldInfo allRecipesCachedField = typeof(ThingDef).GetField("allRecipesCached", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo cachedLabelCapField = AccessTools.Field(typeof(Def), "cachedLabelCap");
+        private static readonly MethodInfo clearCachedDataMethod = typeof(RecipeDef).GetMethod("ClearCachedData", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
 
         public static Dictionary<string, VanillaSnapshot> VanillaSnapshots = new Dictionary<string, VanillaSnapshot>();
+
+        internal static void ClearLabelCache(RecipeDef recipe)
+        {
+            if (recipe == null) return;
+            cachedLabelCapField?.SetValue(recipe, default(TaggedString));
+            clearCachedDataMethod?.Invoke(recipe, null);
+        }
 
         public static void EnsureVanillaSaved(RecipeDef r)
         {
@@ -81,10 +93,12 @@ namespace SadSeal.MegaMod.Recipes
             if (!string.IsNullOrEmpty(tweak.newLabel))
             {
                 recipe.label = tweak.newLabel;
+                ClearLabelCache(recipe);
             }
             else if (VanillaSnapshots.TryGetValue(recipe.defName, out var labelSnap))
             {
                 recipe.label = labelSnap.Label;
+                ClearLabelCache(recipe);
             }
 
             // RecipeDef.WorkAmountTotal already prefers recipe.workAmount when it is
@@ -93,6 +107,10 @@ namespace SadSeal.MegaMod.Recipes
             if (tweak.newWorkAmount >= 0f)
             {
                 recipe.workAmount = tweak.newWorkAmount;
+            }
+            else if (VanillaSnapshots.TryGetValue(recipe.defName, out var workSnap))
+            {
+                recipe.workAmount = workSnap.WorkAmount;
             }
 
             if (tweak.hasCustomIngredients && tweak.customIngredients != null)
@@ -132,7 +150,7 @@ namespace SadSeal.MegaMod.Recipes
 
                     if (anyAllowed)
                     {
-                        ing.SetBaseCount(s.count);
+                        ing.SetBaseCount(Mathf.Max(0.01f, s.count));
                         recipe.ingredients.Add(ing);
                     }
                 }
@@ -218,6 +236,7 @@ namespace SadSeal.MegaMod.Recipes
             if (VanillaSnapshots.TryGetValue(recipe.defName, out var snap))
             {
                 recipe.label = snap.Label;
+                ClearLabelCache(recipe);
                 recipe.workAmount = snap.WorkAmount;
                 recipe.ingredients = new List<IngredientCount>(snap.Ingredients);
 

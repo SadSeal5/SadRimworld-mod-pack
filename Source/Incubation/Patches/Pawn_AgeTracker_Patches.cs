@@ -12,47 +12,47 @@ namespace SadSeal.MegaMod.Incubation.Patches
         public static bool Prepare() => ModsConfig.BiotechActive;
 
         [HarmonyPrefix]
-        public static bool Prefix(Pawn_AgeTracker __instance, ref int ticks, Pawn ___pawn)
+        public static bool Prefix(Pawn_AgeTracker __instance, ref int ticks, Pawn ___pawn, out bool __state)
         {
-            if (!IncubationModule.Instance.IsEnabled) return true;
+            __state = false;
+            if (IncubationModule.Instance?.IsEnabled != true) return true;
 
             var settings = IncubationModule.Settings;
-            var vat = ___pawn.ParentHolder as Building_GrowthVat;
+            if (settings == null) return true;
+
+            var vat = ___pawn?.ParentHolder as Building_GrowthVat;
 
             if (vat != null)
             {
-                // Safe stasis protection: if unpowered or food is depleted, pause biological aging
-                bool powerRequired = settings.powerUsageMultiplier > 0.001f;
-                bool unpowered = powerRequired && !vat.PowerOn;
-                bool foodRequired = settings.nutritionUsageMultiplier > 0.001f;
-                bool starving = foodRequired && (vat.NutritionStored <= 0f);
-                bool unpoweredOrStarving = unpowered || starving;
-
-                if (settings.stasisProtection && unpoweredOrStarving)
+                if (vat.IsInStasis(settings))
                 {
+                    __state = true;
                     return false;
                 }
 
-                // Child aging speed multiplier
-                float mult = settings.childSpeedMultiplier;
-                ticks = Mathf.RoundToInt(ticks * mult);
-                if (ticks < 1 && mult > 0f)
+                if (ticks > 0)
                 {
-                    ticks = 1;
+                    float mult = settings.childSpeedMultiplier;
+                    ticks = Mathf.RoundToInt(ticks * mult);
+                    if (ticks < 1 && mult > 0f)
+                    {
+                        ticks = 1;
+                    }
                 }
+                ticks = Mathf.Max(0, ticks);
             }
 
             return true;
         }
 
         [HarmonyPostfix]
-        public static void Postfix(Pawn_AgeTracker __instance, int ticks, Pawn ___pawn)
+        public static void Postfix(Pawn_AgeTracker __instance, int ticks, Pawn ___pawn, bool __state)
         {
-            if (!IncubationModule.Instance.IsEnabled) return;
+            if (__state || IncubationModule.Instance?.IsEnabled != true) return;
 
             var settings = IncubationModule.Settings;
-            var vat = ___pawn.ParentHolder as Building_GrowthVat;
-            if (vat == null) return;
+            var vat = ___pawn?.ParentHolder as Building_GrowthVat;
+            if (settings == null || vat == null || ticks <= 0) return;
 
             // Preserve growth tier progression: accrue points smoothly
             if (settings.preserveGrowthTier && __instance.canGainGrowthPoints)
@@ -81,10 +81,10 @@ namespace SadSeal.MegaMod.Incubation.Patches
         [HarmonyPrefix]
         public static void Prefix(Pawn_AgeTracker __instance, Pawn ___pawn, int birthdayAge)
         {
-            if (IncubationModule.Instance.IsEnabled && IncubationModule.Settings.preserveGrowthTier)
+            if (IncubationModule.Instance?.IsEnabled == true && IncubationModule.Settings?.preserveGrowthTier == true)
             {
                 // Only apply if pawn is currently in a growth vat and this is a growth birthday
-                if (___pawn.ParentHolder is Building_GrowthVat && GrowthUtility.IsGrowthBirthday(birthdayAge))
+                if (___pawn?.ParentHolder is Building_GrowthVat && GrowthUtility.IsGrowthBirthday(birthdayAge))
                 {
                     float maxPoints = GrowthUtility.GrowthTiers != null && GrowthUtility.GrowthTiers.Length > 0
                         ? GrowthUtility.GrowthTiers[GrowthUtility.GrowthTiers.Length - 1].pointsRequirement

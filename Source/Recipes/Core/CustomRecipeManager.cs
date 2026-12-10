@@ -39,13 +39,21 @@ namespace SadSeal.MegaMod.Recipes
         {
             var list = RecipesModule.ModSettings?.customRecipes;
             if (list == null || list.Count == 0) return;
+            bool anyRegistered = false;
             for (int i = 0; i < list.Count; i++)
             {
-                BuildAndRegister(list[i], false);
+                if (BuildAndRegister(list[i], addToSettings: false, rebuildCache: false) != null)
+                {
+                    anyRegistered = true;
+                }
+            }
+            if (anyRegistered || RecipeCache.IsBuilt)
+            {
+                RecipeCache.Rebuild();
             }
         }
 
-        public static RecipeDef BuildAndRegister(CustomRecipeData data, bool addToSettings = true)
+        public static RecipeDef BuildAndRegister(CustomRecipeData data, bool addToSettings = true, bool rebuildCache = true)
         {
             if (RecipesModule.Instance?.IsEnabled != true) return null;
             if (data == null || string.IsNullOrEmpty(data.defName)) return null;
@@ -61,6 +69,7 @@ namespace SadSeal.MegaMod.Recipes
             var r = DefDatabase<RecipeDef>.GetNamed(data.defName, false) ?? new RecipeDef();
             r.defName = data.defName;
             r.label = data.label;
+            RecipePatchApplier.ClearLabelCache(r);
             r.jobString = "MegaMod_RecipeJobString".CanTranslate() ? "MegaMod_RecipeJobString".Translate(data.label).Resolve() : $"Producing {data.label}";
             r.workAmount = data.workAmount;
             r.workSpeedStat = StatDefOf.GeneralLaborSpeed;
@@ -82,8 +91,7 @@ namespace SadSeal.MegaMod.Recipes
             r.fixedIngredientFilter = new ThingFilter();
             r.defaultIngredientFilter = new ThingFilter();
 
-            bool hasStuffIngredient = false;
-            bool firstIngredientHasStuff = false;
+            bool firstIngredientIsValidStuff = false;
 
             if (data.ingredients != null)
             {
@@ -92,7 +100,7 @@ namespace SadSeal.MegaMod.Recipes
                     var s = data.ingredients[i];
                     var ing = new IngredientCount();
                     bool anyAllowed = false;
-                    bool ingHasStuff = false;
+                    bool allAllowedValidStuff = prodDef.MadeFromStuff;
 
                     if (s.isFilter && s.filterDefNames != null && s.filterDefNames.Count > 0)
                     {
@@ -104,7 +112,10 @@ namespace SadSeal.MegaMod.Recipes
                             r.fixedIngredientFilter.SetAllow(td, true);
                             r.defaultIngredientFilter.SetAllow(td, true);
                             anyAllowed = true;
-                            if (td.IsStuff) ingHasStuff = true;
+                            if (!IsValidStuffForProduct(td, prodDef))
+                            {
+                                allAllowedValidStuff = false;
+                            }
                         }
                     }
                     else
@@ -116,28 +127,27 @@ namespace SadSeal.MegaMod.Recipes
                         r.fixedIngredientFilter.SetAllow(td, true);
                         r.defaultIngredientFilter.SetAllow(td, true);
                         anyAllowed = true;
-                        if (td.IsStuff) ingHasStuff = true;
+                        if (!IsValidStuffForProduct(td, prodDef))
+                        {
+                            allAllowedValidStuff = false;
+                        }
                     }
 
                     if (anyAllowed)
                     {
-                        ing.SetBaseCount(Mathf.Max(1, s.count));
-                        if (r.ingredients.Count == 0 && ingHasStuff)
+                        ing.SetBaseCount(Mathf.Max(0.01f, s.count));
+                        if (r.ingredients.Count == 0)
                         {
-                            firstIngredientHasStuff = true;
+                            firstIngredientIsValidStuff = allAllowedValidStuff;
                         }
-                        if (ingHasStuff) hasStuffIngredient = true;
                         r.ingredients.Add(ing);
                     }
                 }
             }
 
-            // Ensure GenRecipe.MakeRecipeProducts always receives a non-null
-            // dominantIngredient for MadeFromStuff products: use ingredient 0 if
-            // it is stuff (matching RecipeDefGenerator) or if no ingredient is
-            // stuff (avoiding a NullReferenceException in MakeRecipeProducts).
-            r.productHasIngredientStuff = prodDef.MadeFromStuff &&
-                (firstIngredientHasStuff || (!hasStuffIngredient && r.ingredients.Count > 0));
+            // Only set productHasIngredientStuff when ingredient 0 is actually valid
+            // stuff for prodDef; otherwise product.stuff = DefaultStuffFor handles it.
+            r.productHasIngredientStuff = prodDef.MadeFromStuff && firstIngredientIsValidStuff;
 
             // Workbenches
             if (r.recipeUsers != null)
@@ -233,8 +243,26 @@ namespace SadSeal.MegaMod.Recipes
                 }
             }
 
-            RecipeCache.Rebuild();
+            if (rebuildCache)
+            {
+                RecipeCache.Rebuild();
+            }
             return r;
+        }
+
+        private static bool IsValidStuffForProduct(ThingDef ingDef, ThingDef prodDef)
+        {
+            if (ingDef == null || prodDef == null || !prodDef.MadeFromStuff || !ingDef.IsStuff)
+                return false;
+            if (prodDef.stuffCategories == null || ingDef.stuffProps?.categories == null)
+                return false;
+            var ingCategories = ingDef.stuffProps.categories;
+            for (int i = 0; i < ingCategories.Count; i++)
+            {
+                if (prodDef.stuffCategories.Contains(ingCategories[i]))
+                    return true;
+            }
+            return false;
         }
 
         public static void RemoveCustomRecipe(CustomRecipeData data)

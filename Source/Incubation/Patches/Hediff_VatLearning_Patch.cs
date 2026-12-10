@@ -13,10 +13,10 @@ namespace SadSeal.MegaMod.Incubation.Patches
         [HarmonyPrefix]
         public static bool Prefix(Hediff_VatLearning __instance)
         {
-            if (!IncubationModule.Instance.IsEnabled) return true;
+            if (IncubationModule.Instance?.IsEnabled != true) return true;
 
             var settings = IncubationModule.Settings;
-            if (!settings.stasisProtection) return true;
+            if (settings == null || !settings.stasisProtection) return true;
 
             var vat = __instance.pawn?.ParentHolder as Building_GrowthVat;
             if (vat != null && vat.IsInStasis(settings))

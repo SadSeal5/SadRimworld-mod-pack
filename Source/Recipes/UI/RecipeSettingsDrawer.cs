@@ -19,6 +19,17 @@ namespace SadSeal.MegaMod.Recipes.UI
             listing.Label("MegaMod_RecipeDesc".Translate());
             listing.Gap(12f);
 
+            if (RecipesModule.Instance?.IsEnabled != true)
+            {
+                GUI.color = new Color(1f, 0.75f, 0.3f);
+                listing.Label("MegaMod_Disabled".Translate());
+                GUI.color = Color.gray;
+                listing.Label("MegaMod_RestartNotice".Translate());
+                GUI.color = Color.white;
+                listing.End();
+                return;
+            }
+
             int count = settings?.tweaks?.Count ?? 0;
             string countText = "MegaMod_RecipeActiveCount".Translate(count);
             listing.Label(countText);
@@ -57,6 +68,7 @@ namespace SadSeal.MegaMod.Recipes.UI
                             }
                             settings.tweaks.Clear();
                             settings.Write();
+                            if (RecipeCache.IsBuilt) RecipeCache.Rebuild();
                             Messages.Message("MegaMod_ResetAllSuccess".Translate(), MessageTypeDefOf.PositiveEvent, false);
                         }
                     },

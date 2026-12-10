@@ -1,3 +1,4 @@
+using UnityEngine;
 using Verse;
 
 namespace SadSeal.MegaMod.Incubation;
@@ -63,6 +64,23 @@ public class IncubationSettings : IExposable
 		Scribe_Values.Look(ref passionStrategy, "passionStrategy", PassionStrategy.BalancedColonyNeed);
 		Scribe_Values.Look(ref avoidNegativeTraitsWithNoTrait, "avoidNegativeTraitsWithNoTrait", true);
 		Scribe_Values.Look(ref showGrowthSelectionToast, "showGrowthSelectionToast", true);
+
+		if (Scribe.mode == LoadSaveMode.PostLoadInit)
+		{
+			embryoSpeedMultiplier = SanitizeMultiplier(embryoSpeedMultiplier, 1f, 0.1f, 100f);
+			childSpeedMultiplier = SanitizeMultiplier(childSpeedMultiplier, 1f, 0.1f, 100f);
+			nutritionUsageMultiplier = SanitizeMultiplier(nutritionUsageMultiplier, 1f, 0f, 5f);
+			powerUsageMultiplier = SanitizeMultiplier(powerUsageMultiplier, 1f, 0f, 5f);
+		}
+	}
+
+	private static float SanitizeMultiplier(float value, float fallback, float min, float max)
+	{
+		if (float.IsNaN(value) || float.IsInfinity(value))
+		{
+			return fallback;
+		}
+		return Mathf.Clamp(value, min, max);
 	}
 
 	public void ResetToDefaults()

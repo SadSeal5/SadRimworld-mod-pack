@@ -7,7 +7,7 @@ namespace SadSeal.MegaMod.Recipes
     {
         public string thingDefName;
         public string filterLabel;
-        public int count;
+        public float count = 1f;
 
         // When the original ingredient was a filter (e.g. "any meat"), keep the
         // full allowed-def set instead of collapsing it to a single def.
@@ -18,7 +18,7 @@ namespace SadSeal.MegaMod.Recipes
         {
             Scribe_Values.Look(ref thingDefName, "thingDefName");
             Scribe_Values.Look(ref filterLabel, "filterLabel");
-            Scribe_Values.Look(ref count, "count", 1);
+            Scribe_Values.Look(ref count, "count", 1f);
             Scribe_Values.Look(ref isFilter, "isFilter", false);
             Scribe_Collections.Look(ref filterDefNames, "filterDefNames", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit && filterDefNames == null)

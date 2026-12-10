@@ -25,7 +25,7 @@ namespace SadSeal.MegaMod.Genes.Jobs
                 if (building == null) return true;
                 CompGeneSynthesizer comp = building.TryGetComp<CompGeneSynthesizer>();
                 if (comp == null || !comp.IsSynthesizing || comp.CurrentOrder == null) return true;
-                if (comp.innerContainer.TotalStackCount < comp.CurrentOrder.NeutroamineCost) return true;
+                if (comp.innerContainer == null || !comp.HasAllMaterials) return true;
                 CompPowerTrader power = building.TryGetComp<CompPowerTrader>();
                 if (power != null && !power.PowerOn) return true;
                 return false;

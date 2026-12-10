@@ -148,6 +148,11 @@ namespace SadSeal.MegaMod.Genes.UI
         {
             IEnumerable<XenotypeDef> query = allXenotypes;
 
+            if (!settings.AllowArchiteGenes)
+            {
+                query = query.Where(x => x.genes == null || !x.genes.Any(g => g != null && g.biostatArc > 0));
+            }
+
             if (selectedXenotypeModFilter != "All")
             {
                 query = query.Where(x => (x.modContentPack?.Name ?? "GeneSynthesis_VanillaMod".Translate().ToString()) == selectedXenotypeModFilter);
@@ -801,7 +806,14 @@ namespace SadSeal.MegaMod.Genes.UI
             Widgets.Label(new Rect(reqTextRect.x, reqTextRect.y, reqTextRect.width, 20f), costStr);
             Widgets.Label(new Rect(reqTextRect.x, reqTextRect.y + 20f, reqTextRect.width, 20f), workStr);
 
-            if (totalArc > 0 && settings.RequireArchiteCapsules)
+            bool architeBlocked = !settings.AllowArchiteGenes && totalArc > 0;
+            if (architeBlocked)
+            {
+                GUI.color = new Color(1f, 0.4f, 0.4f);
+                Widgets.Label(new Rect(reqTextRect.x, reqTextRect.y + 40f, reqTextRect.width, 20f), "GeneSynthesis_AllowArchite".Translate());
+                GUI.color = Color.white;
+            }
+            else if (totalArc > 0 && settings.RequireArchiteCapsules)
             {
                 GUI.color = new Color(1f, 0.6f, 0.2f);
                 Widgets.Label(new Rect(reqTextRect.x, reqTextRect.y + 40f, reqTextRect.width, 20f), "GeneSynthesis_RequiresArchiteCapsule".Translate(totalArc));
@@ -813,18 +825,33 @@ namespace SadSeal.MegaMod.Genes.UI
             Rect btnQueueAllRect = new Rect(inner.x, btnY, inner.width, 32f);
             Rect btnCraftPackRect = new Rect(inner.x, btnQueueAllRect.yMax + 4f, inner.width, 32f);
 
-            // Action 1: Queue all genes individually
-            if (Widgets.ButtonText(btnQueueAllRect, "GeneSynthesis_QueueAllGenes".Translate(validGenes.Count)))
+            bool prevEnabled = GUI.enabled;
+            GUI.enabled = prevEnabled && !architeBlocked;
+            try
             {
-                comp.EnqueueBatchGenes(validGenes, settings.NeutroamineCost, settings.InstantCraft ? 0f : settings.WorkAmount);
-                Messages.Message("GeneSynthesis_BatchEnqueued".Translate(validGenes.Count, selectedXenotype.LabelCap), MessageTypeDefOf.TaskCompletion, false);
-            }
+                if (architeBlocked)
+                {
+                    TooltipHandler.TipRegion(btnQueueAllRect, "GeneSynthesis_AllowArchite_Desc".Translate());
+                    TooltipHandler.TipRegion(btnCraftPackRect, "GeneSynthesis_AllowArchite_Desc".Translate());
+                }
 
-            // Action 2: Craft combined Genepack
-            if (Widgets.ButtonText(btnCraftPackRect, "GeneSynthesis_CraftXenotypePack".Translate()))
+                // Action 1: Queue all genes individually
+                if (Widgets.ButtonText(btnQueueAllRect, "GeneSynthesis_QueueAllGenes".Translate(validGenes.Count)) && !architeBlocked)
+                {
+                    comp.EnqueueBatchGenes(validGenes, settings.NeutroamineCost, settings.InstantCraft ? 0f : settings.WorkAmount);
+                    Messages.Message("GeneSynthesis_BatchEnqueued".Translate(validGenes.Count, selectedXenotype.LabelCap), MessageTypeDefOf.TaskCompletion, false);
+                }
+
+                // Action 2: Craft combined Genepack
+                if (Widgets.ButtonText(btnCraftPackRect, "GeneSynthesis_CraftXenotypePack".Translate()) && !architeBlocked)
+                {
+                    comp.EnqueueCombinedXenotype(selectedXenotype, totalNeutroCost, totalWorkAmount);
+                    Messages.Message("GeneSynthesis_CombinedEnqueued".Translate(selectedXenotype.LabelCap), MessageTypeDefOf.TaskCompletion, false);
+                }
+            }
+            finally
             {
-                comp.EnqueueCombinedXenotype(selectedXenotype, totalNeutroCost, totalWorkAmount);
-                Messages.Message("GeneSynthesis_CombinedEnqueued".Translate(selectedXenotype.LabelCap), MessageTypeDefOf.TaskCompletion, false);
+                GUI.enabled = prevEnabled;
             }
         }
 
@@ -937,7 +964,8 @@ namespace SadSeal.MegaMod.Genes.UI
                 }
 
                 // Title and details
-                Rect infoRect = new Rect(iconRect.xMax + 10f, rowRect.y + 6f, rowRect.width - (iconRect.xMax + 10f) - 130f, 48f);
+                float rightReserved = i == 0 ? 230f : 130f;
+                Rect infoRect = new Rect(iconRect.xMax + 10f, rowRect.y + 6f, Mathf.Max(40f, rowRect.width - (iconRect.xMax + 10f) - rightReserved), 48f);
                 Text.Font = GameFont.Small;
                 Widgets.Label(new Rect(infoRect.x, infoRect.y, infoRect.width, 22f), order.Label);
 
@@ -953,11 +981,23 @@ namespace SadSeal.MegaMod.Genes.UI
                 // Active order live progress
                 if (i == 0)
                 {
-                    Rect progressRect = new Rect(rowRect.xMax - 220f, rowRect.y + 12f, 160f, 36f);
-                    if (comp.innerContainer.TotalStackCount < order.NeutroamineCost)
+                    Rect progressRect = new Rect(rowRect.xMax - 220f, rowRect.y + 6f, 166f, 48f);
+                    if (!comp.HasAllMaterials)
                     {
                         GUI.color = new Color(1f, 0.8f, 0.4f);
-                        Widgets.Label(progressRect, "GeneSynthesis_QueueHaulingProgress".Translate(comp.innerContainer.TotalStackCount, order.NeutroamineCost));
+                        if (order.ArchiteCost > 0)
+                        {
+                            Text.Font = GameFont.Tiny;
+                            string architeLabel = CompGeneSynthesizer.ArchiteDef != null ? CompGeneSynthesizer.ArchiteDef.LabelCap.ToString() : "Archite Capsule";
+                            string progressText = "GeneSynthesis_QueueHaulingProgress".Translate(comp.NeutroamineStored, order.NeutroamineCost)
+                                + $"\n{architeLabel}: {comp.ArchiteStored} / {order.ArchiteCost}";
+                            Widgets.Label(progressRect, progressText);
+                            Text.Font = GameFont.Small;
+                        }
+                        else
+                        {
+                            Widgets.Label(progressRect, "GeneSynthesis_QueueHaulingProgress".Translate(comp.NeutroamineStored, order.NeutroamineCost));
+                        }
                         GUI.color = Color.white;
                     }
                     else

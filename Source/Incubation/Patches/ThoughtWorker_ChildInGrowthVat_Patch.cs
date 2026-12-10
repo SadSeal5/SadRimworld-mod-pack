@@ -13,7 +13,7 @@ namespace SadSeal.MegaMod.Incubation.Patches
         [HarmonyPrefix]
         public static bool Prefix(ref ThoughtState __result)
         {
-            if (IncubationModule.Instance.IsEnabled && IncubationModule.Settings.disableParentGuilt)
+            if (IncubationModule.Instance?.IsEnabled == true && IncubationModule.Settings?.disableParentGuilt == true)
             {
                 __result = ThoughtState.Inactive;
                 return false;
