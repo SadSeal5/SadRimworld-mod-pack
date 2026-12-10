@@ -35,6 +35,11 @@ namespace SadSeal.MegaMod.AllowTool.FinishOff
                 return false;
             }
 
+            if (p.IsPrisonerOfColony || p.IsPrisoner)
+            {
+                return false;
+            }
+
             if (p.Faction != null)
             {
                 if (!p.Faction.HostileTo(Faction.OfPlayer))

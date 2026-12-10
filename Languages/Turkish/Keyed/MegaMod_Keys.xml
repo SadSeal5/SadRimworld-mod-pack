@@ -367,7 +367,7 @@
   <MegaMod_RestoreGearNow>Dünyadaki Tüm Eşyaları Şimdi Onar</MegaMod_RestoreGearNow>
   <MegaMod_RestoreGearOnlyInGame>Bu işlem yalnızca aktif bir kayıt oynanırken haritadaki ve envanterlerdeki eşyaları onarmak için kullanılabilir.</MegaMod_RestoreGearOnlyInGame>
   <MegaMod_RestoredGearCount>{0} adet hasarlı giysi ve silah %100 kondisyona onarıldı.</MegaMod_RestoredGearCount>
-  <MegaMod_DurabilityPerfNote>⚡ 0-Tick Performans Mimarisi:\nBu mod, Harmony tick dinleyicileri veya arka plan sayaçları yerine doğrudan RimWorld ThingDef motor flag'lerini (useHitPoints = false) manipüle eder. Bu sayede haritanızda 10.000 eşya dahi olsa TPS'te sıfır (0) düşüş yaşanır.</MegaMod_DurabilityPerfNote>
+  <MegaMod_DurabilityPerfNote>⚡ Olay Tabanlı Harmony Mimarisi:\nSilah ve giysileri hasar, yıpranma ve günlük aşınma anında çalışan hedefli Harmony yamalarıyla korur. Per-tick tarama döngüsü kullanmaz ve ThingDef.useHitPoints değerini bozmadığı için kayıt dosyalarını güvenle korur.</MegaMod_DurabilityPerfNote>
 
   <!-- QoL Suite Module -->
   <MegaMod_QoLTitle>Yaşam Kalitesi Modülü</MegaMod_QoLTitle>

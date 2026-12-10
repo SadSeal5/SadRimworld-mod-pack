@@ -12,6 +12,11 @@ namespace SadSeal.MegaMod.AllowTool.HaulUrgently
     {
         public static void Postfix(TargetIndex cellInd, Toil __result)
         {
+            if (AllowToolModule.Instance?.IsEnabled != true || AllowToolModule.ModSettings?.EnableHaulUrgently != true)
+            {
+                return;
+            }
+
             if (__result == null) return;
 
             Action originalAction = __result.initAction;

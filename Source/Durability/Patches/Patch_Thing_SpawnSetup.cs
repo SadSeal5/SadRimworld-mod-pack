@@ -6,8 +6,9 @@ namespace SadSeal.MegaMod.Durability.Patches
     [HarmonyPatch(typeof(Thing), nameof(Thing.SpawnSetup))]
     public static class Patch_Thing_SpawnSetup
     {
-        public static void Postfix(Thing __instance, bool respawningAfterLoad)
+        public static void Postfix(Thing __instance)
         {
+            if (DurabilityModule.Instance?.IsEnabled != true) return;
             if (__instance?.def == null || !__instance.def.useHitPoints || __instance.Destroyed) return;
 
             if ((__instance.def.IsWeapon || __instance.def.IsApparel) && __instance.HitPoints <= 0)
@@ -16,8 +17,7 @@ namespace SadSeal.MegaMod.Durability.Patches
                 return;
             }
 
-            if (respawningAfterLoad &&
-                DurabilityModule.ModSettings?.restoreExistingOnLoad == true &&
+            if (DurabilityModule.ModSettings?.restoreExistingOnLoad == true &&
                 DurabilityApplier.IsProtected(__instance) &&
                 __instance.HitPoints < __instance.MaxHitPoints)
             {

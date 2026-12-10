@@ -20,7 +20,7 @@ namespace SadSeal.MegaMod.AllowTool.SelectSimilar
 
         public override AcceptanceReport CanDesignateCell(IntVec3 loc)
         {
-            if (!loc.InBounds(Map)) return false;
+            if (Map == null || !loc.InBounds(Map) || loc.Fogged(Map)) return false;
 
             List<Thing> thingList = loc.GetThingList(Map);
             for (int i = 0; i < thingList.Count; i++)
@@ -36,12 +36,14 @@ namespace SadSeal.MegaMod.AllowTool.SelectSimilar
 
         public override AcceptanceReport CanDesignateThing(Thing t)
         {
-            if (t == null || !t.Spawned || t.Map != Map) return false;
+            if (t == null || !t.Spawned || t.Map != Map || t.Position.Fogged(Map) || !t.def.selectable) return false;
             return true;
         }
 
         public override void DesignateSingleCell(IntVec3 loc)
         {
+            if (Map == null || !loc.InBounds(Map) || loc.Fogged(Map)) return;
+
             List<Thing> thingList = loc.GetThingList(Map);
             for (int i = 0; i < thingList.Count; i++)
             {
@@ -71,17 +73,32 @@ namespace SadSeal.MegaMod.AllowTool.SelectSimilar
 
         public static void SelectAllSimilar(Thing target, bool entireMap)
         {
-            if (target == null || target.Map == null) return;
+            if (target == null || target.Map == null || !target.Spawned || target.Destroyed) return;
+            if (!target.def.selectable || target.Position.Fogged(target.Map)) return;
+            if (Find.Selector == null) return;
 
             Map map = target.Map;
-            CellRect viewRect = Find.CameraDriver.CurrentViewRect;
+            if (!entireMap && Find.CameraDriver == null) return;
+            CellRect viewRect = entireMap ? default : Find.CameraDriver.CurrentViewRect;
             List<Thing> allThings = map.listerThings.AllThings;
             int count = 0;
 
+            if (!Find.Selector.IsSelected(target) && Find.Selector.NumSelected < 200)
+            {
+                Find.Selector.Select(target, playSound: false, forceDesignatorDeselect: false);
+                if (Find.Selector.IsSelected(target))
+                {
+                    count++;
+                }
+            }
+
             for (int i = 0; i < allThings.Count; i++)
             {
+                if (Find.Selector.NumSelected >= 200) break;
+
                 Thing th = allThings[i];
-                if (!th.Spawned || th.Destroyed) continue;
+                if (th == null || !th.Spawned || th.Destroyed) continue;
+                if (th.def == null || !th.def.selectable) continue;
 
                 if (!entireMap && !viewRect.Contains(th.Position)) continue;
 
@@ -89,8 +106,13 @@ namespace SadSeal.MegaMod.AllowTool.SelectSimilar
 
                 if (th.def == target.def && th.Stuff == target.Stuff)
                 {
+                    if (Find.Selector.IsSelected(th)) continue;
+
                     Find.Selector.Select(th, playSound: false, forceDesignatorDeselect: false);
-                    count++;
+                    if (Find.Selector.IsSelected(th))
+                    {
+                        count++;
+                    }
                 }
             }
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using RimWorld;
 using UnityEngine;
@@ -142,10 +143,7 @@ namespace SadSeal.MegaMod.Hauling
 
             for (int i = 0; i < cells.Count; i++)
             {
-                if (cells[i].ItemCount < cells[i].MaxAllowed)
-                {
-                    slotsAvailable++;
-                }
+                slotsAvailable += Math.Max(0, cells[i].MaxAllowed - cells[i].ItemCount);
             }
 
             if (slotsAvailable < slotsNeeded) return false;
@@ -161,20 +159,21 @@ namespace SadSeal.MegaMod.Hauling
             for (int i = 0; i < cells.Count && toPlace > 0; i++)
             {
                 var c = cells[i];
-                if (c.ItemCount >= c.MaxAllowed) continue;
-
-                c.ItemCount++;
-                int placed = Mathf.Min(toPlace, stackLimit);
-                toPlace -= placed;
-
-                int spaceLeftInNewStack = stackLimit - placed;
-                if (spaceLeftInNewStack > 0)
+                while (c.ItemCount < c.MaxAllowed && toPlace > 0)
                 {
-                    c.Stacks.Add(new SimulatedStack
+                    c.ItemCount++;
+                    int placed = Mathf.Min(toPlace, stackLimit);
+                    toPlace -= placed;
+
+                    int spaceLeftInNewStack = stackLimit - placed;
+                    if (spaceLeftInNewStack > 0)
                     {
-                        Representative = thing,
-                        RemainingSpace = spaceLeftInNewStack
-                    });
+                        c.Stacks.Add(new SimulatedStack
+                        {
+                            Representative = thing,
+                            RemainingSpace = spaceLeftInNewStack
+                        });
+                    }
                 }
             }
 
@@ -219,6 +218,7 @@ namespace SadSeal.MegaMod.Hauling
             int searchRadius = settings != null ? settings.SearchRadius : 12;
             int maxItems = settings != null ? settings.MaxItemsPerTrip : 8;
             float massLimitPercent = settings != null ? settings.MassLimitPercent : 0.95f;
+            bool strictClustering = settings != null ? settings.StrictClustering : true;
 
             if (MassUtility.FreeSpace(pawn) <= 0.1f || maxItems <= 0)
             {
@@ -226,6 +226,10 @@ namespace SadSeal.MegaMod.Hauling
             }
 
             SlotGroup targetSlotGroup = storeCell.IsValid ? storeCell.GetSlotGroup(pawn.Map) : null;
+            if (strictClustering && targetSlotGroup == null)
+            {
+                return;
+            }
             StoragePriority targetPriority = targetSlotGroup != null ? targetSlotGroup.Settings.Priority : StoragePriority.Unstored;
 
             // Initialize destination capacity simulator
@@ -250,14 +254,15 @@ namespace SadSeal.MegaMod.Hauling
                     }
                 }
 
-                // If destination is completely full after primary and already-hauled items, do not collect extra items
-                if (!sim.HasAnyCapacityLeft())
+                // If destination is completely full after primary and already-hauled items, do not collect extra items under strict clustering
+                if (strictClustering && !sim.HasAnyCapacityLeft())
                 {
                     return;
                 }
             }
 
             // Safe search center: rootPos passed in, falling back to pawn position
+            DesignationDef haulUrgentlyDef = DefDatabase<DesignationDef>.GetNamedSilentFail("SadHaul_HaulUrgently");
             IntVec3 searchCenter = rootPos.IsValid ? rootPos : pawn.Position;
 
             foreach (Thing thing in GenRadial.RadialDistinctThingsAround(searchCenter, pawn.Map, searchRadius, true))
@@ -267,7 +272,7 @@ namespace SadSeal.MegaMod.Hauling
                     break;
                 }
 
-                if (sim != null && !sim.HasAnyCapacityLeft())
+                if (strictClustering && sim != null && !sim.HasAnyCapacityLeft())
                 {
                     break;
                 }
@@ -282,6 +287,18 @@ namespace SadSeal.MegaMod.Hauling
                     continue;
                 }
 
+                if (!thing.def.alwaysHaulable)
+                {
+                    DesignationManager designationManager = pawn.Map.designationManager;
+                    bool designatedForHaul = designationManager != null &&
+                        (designationManager.DesignationOn(thing, DesignationDefOf.Haul) != null ||
+                         (haulUrgentlyDef != null && designationManager.DesignationOn(thing, haulUrgentlyDef) != null));
+                    if (!designatedForHaul)
+                    {
+                        continue;
+                    }
+                }
+
                 if (thing.IsForbidden(pawn) || thing.IsBurning())
                 {
                     continue;
@@ -294,49 +311,20 @@ namespace SadSeal.MegaMod.Hauling
                 }
 
                 // Never loot from within the destination slot group itself
-                if (targetSlotGroup != null && targetSlotGroup.CellsList.Contains(thing.Position))
+                if (targetSlotGroup != null && thing.GetSlotGroup() == targetSlotGroup)
                 {
                     continue;
                 }
 
-                // Never loot from valid storage if the item is already stored with equal or higher priority
-                if (StoreUtility.IsInValidStorage(thing))
-                {
-                    if (StoreUtility.TryGetValidStoragePriority(thing, out StoragePriority currentPriority))
-                    {
-                        if (targetSlotGroup != null)
-                        {
-                            if ((int)currentPriority >= (int)targetPriority)
-                            {
-                                continue;
-                            }
-                        }
-                        else
-                        {
-                            continue;
-                        }
-                    }
-                    else
-                    {
-                        continue;
-                    }
-                }
-
-                if (!pawn.CanReserve(thing, 1, -1, null, false))
+                // Never loot from valid storage if the item is already stored with equal or higher priority (under strict clustering)
+                StoragePriority currentPriority = StoragePriority.Unstored;
+                bool inValidStorage = StoreUtility.IsInValidStorage(thing);
+                if (inValidStorage && !StoreUtility.TryGetValidStoragePriority(thing, out currentPriority))
                 {
                     continue;
                 }
 
-                // Check destination acceptance & capacity simulation
-                if (sim != null)
-                {
-                    if (!sim.TrySimulateAdd(thing))
-                    {
-                        continue;
-                    }
-                }
-
-                if (!pawn.CanReach(thing, PathEndMode.ClosestTouch, Danger.Some))
+                if (strictClustering && inValidStorage && (int)currentPriority >= (int)targetPriority)
                 {
                     continue;
                 }
@@ -344,6 +332,35 @@ namespace SadSeal.MegaMod.Hauling
                 if (CountToPickUpWithinMassLimit(pawn, thing, massLimitPercent) <= 0)
                 {
                     continue;
+                }
+
+                if (!pawn.CanReserve(thing, 1, -1, null, false))
+                {
+                    continue;
+                }
+
+                if (!pawn.CanReach(thing, PathEndMode.ClosestTouch, Danger.Some))
+                {
+                    continue;
+                }
+
+                bool fitsTargetGroup = sim != null &&
+                    (!inValidStorage || (int)currentPriority < (int)targetPriority) &&
+                    sim.TrySimulateAdd(thing);
+
+                if (strictClustering)
+                {
+                    if (!fitsTargetGroup)
+                    {
+                        continue;
+                    }
+                }
+                else if (!fitsTargetGroup)
+                {
+                    if (!StoreUtility.TryFindBestBetterStoreCellFor(thing, pawn, pawn.Map, currentPriority, pawn.Faction, out _))
+                    {
+                        continue;
+                    }
                 }
 
                 outCandidates.Add(thing);

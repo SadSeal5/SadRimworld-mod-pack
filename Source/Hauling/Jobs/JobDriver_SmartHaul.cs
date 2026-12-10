@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using RimWorld;
 using UnityEngine;
@@ -13,7 +14,7 @@ namespace SadSeal.MegaMod.Hauling.Jobs
 
         private List<Thing> haulCandidates = new List<Thing>();
         private List<Thing> hauledCargo = new List<Thing>();
-        private int candidateIndex = 0;
+        private int unloadRedirectCount = 0;
 
         public override void ExposeData()
         {
@@ -26,7 +27,7 @@ namespace SadSeal.MegaMod.Hauling.Jobs
 
             Scribe_Collections.Look(ref haulCandidates, "haulCandidates", LookMode.Reference);
             Scribe_Collections.Look(ref hauledCargo, "hauledCargo", LookMode.Reference);
-            Scribe_Values.Look(ref candidateIndex, "candidateIndex", 0);
+            Scribe_Values.Look(ref unloadRedirectCount, "unloadRedirectCount", 0);
 
             haulCandidates ??= new List<Thing>();
             hauledCargo ??= new List<Thing>();
@@ -52,6 +53,11 @@ namespace SadSeal.MegaMod.Hauling.Jobs
 
         public virtual void Notify_PawnJobEnded()
         {
+            if (pawn != null && pawn.Drafted && !(HaulModule.ModSettings?.DropOnDraft ?? true))
+            {
+                return;
+            }
+
             HauledCargoTracker.DropAllHauled(pawn);
             hauledCargo = HauledCargoTracker.GetHauledThings(pawn);
         }
@@ -68,7 +74,7 @@ namespace SadSeal.MegaMod.Hauling.Jobs
             }
 
             string destLabel = null;
-            if (job.targetB.IsValid)
+            if (job.targetB.IsValid && Map != null && job.targetB.Cell.InBounds(Map))
             {
                 SlotGroup slotGroup = job.targetB.Cell.GetSlotGroup(Map);
                 if (slotGroup != null && slotGroup.parent != null)
@@ -123,7 +129,8 @@ namespace SadSeal.MegaMod.Hauling.Jobs
 
             // --- Multi-item gathering loop ---
             Toil findNextCandidate = ToilMaker.MakeToil("FindNextCandidate");
-            Toil gotoCandidate = Toils_Goto.GotoThing(HaulableInd, PathEndMode.ClosestTouch);
+            // Avoid Toils_Goto.GotoThing because it adds FailOnDespawnedOrNull, which aborts the whole job and drops collected cargo.
+            Toil gotoCandidate = ToilMaker.MakeToil("GotoCandidate");
             Toil pickupCandidate = ToilMaker.MakeToil("PickupCandidate");
             Toil gotoDestination = Toils_Goto.GotoCell(StoreCellInd, PathEndMode.ClosestTouch);
 
@@ -181,7 +188,35 @@ namespace SadSeal.MegaMod.Hauling.Jobs
             };
             yield return findNextCandidate;
 
-            gotoCandidate.FailOnDespawnedNullOrForbidden(HaulableInd);
+            gotoCandidate.defaultCompleteMode = ToilCompleteMode.PatherArrival;
+            gotoCandidate.initAction = () =>
+            {
+                Thing candidate = job.GetTarget(HaulableInd).Thing;
+                if (!IsCandidateValid(candidate) ||
+                    !pawn.CanReach(candidate, PathEndMode.ClosestTouch, Danger.Some))
+                {
+                    AbortCandidateToFindNext(candidate, findNextCandidate);
+                    return;
+                }
+
+                if (pawn.Map?.reservationManager?.ReservedBy(candidate, pawn, job) != true &&
+                    !pawn.Reserve(candidate, job, 1, -1, null, false))
+                {
+                    AbortCandidateToFindNext(candidate, findNextCandidate);
+                    return;
+                }
+
+                pawn.pather.StartPath(job.GetTarget(HaulableInd), PathEndMode.ClosestTouch);
+            };
+            gotoCandidate.tickAction = () =>
+            {
+                Thing candidate = job.GetTarget(HaulableInd).Thing;
+                if (!IsCandidateValid(candidate))
+                {
+                    pawn.pather?.StopDead();
+                    AbortCandidateToFindNext(candidate, findNextCandidate);
+                }
+            };
             yield return gotoCandidate;
 
             pickupCandidate.initAction = () =>
@@ -193,9 +228,15 @@ namespace SadSeal.MegaMod.Hauling.Jobs
                 }
 
                 Thing candidate = job.GetTarget(HaulableInd).Thing;
-                if (candidate == null || !candidate.Spawned || candidate.Destroyed || candidate.IsForbidden(pawn))
+                if (!IsCandidateValid(candidate))
                 {
-                    pawn.jobs.curDriver.JumpToToil(findNextCandidate);
+                    AbortCandidateToFindNext(candidate, findNextCandidate);
+                    return;
+                }
+
+                if (!candidate.Position.AdjacentTo8WayOrInside(pawn.Position))
+                {
+                    AbortCandidateToFindNext(candidate, gotoDestination);
                     return;
                 }
 
@@ -205,11 +246,7 @@ namespace SadSeal.MegaMod.Hauling.Jobs
 
                 if (countToTake <= 0)
                 {
-                    if (pawn.Map?.reservationManager?.ReservedBy(candidate, pawn, job) == true)
-                    {
-                        pawn.Map.reservationManager.Release(candidate, pawn, job);
-                    }
-                    pawn.jobs.curDriver.JumpToToil(gotoDestination);
+                    AbortCandidateToFindNext(candidate, gotoDestination);
                     return;
                 }
 
@@ -269,14 +306,50 @@ namespace SadSeal.MegaMod.Hauling.Jobs
             // Destination Toil: Goto destination storage cell
             yield return gotoDestination;
 
-            // Deposit carried primary thing into storage cell
-            yield return Toils_Haul.PlaceHauledThingInCell(StoreCellInd, null, true, true);
+            // Deposit carried primary thing into storage cell; skip when re-entering gotoDestination for batch-unload redirects.
+            Toil placePrimary = Toils_Haul.PlaceHauledThingInCell(StoreCellInd, gotoDestination, true, true);
+            Action originalPlaceAction = placePrimary.initAction;
+            placePrimary.initAction = () =>
+            {
+                if (pawn.carryTracker?.CarriedThing == null)
+                {
+                    return;
+                }
+                originalPlaceAction?.Invoke();
+            };
+            yield return placePrimary;
 
             // Batch unload all gathered cargo from inventory
-            yield return CreateBatchUnloadToil();
+            yield return CreateBatchUnloadToil(gotoDestination);
         }
 
-        private Toil CreateBatchUnloadToil()
+        private bool IsCandidateValid(Thing candidate)
+        {
+            if (candidate == null || candidate.Destroyed || !candidate.Spawned || candidate.Map != pawn.Map)
+            {
+                return false;
+            }
+
+            if (candidate.IsForbidden(pawn))
+            {
+                return false;
+            }
+
+            return pawn.CanReserve(candidate, 1, -1, null, false);
+        }
+
+        private void AbortCandidateToFindNext(Thing candidate, Toil nextToil)
+        {
+            if (candidate != null && pawn.Map?.reservationManager?.ReservedBy(candidate, pawn, job) == true)
+            {
+                pawn.Map.reservationManager.Release(candidate, pawn, job);
+            }
+
+            job.SetTarget(HaulableInd, LocalTargetInfo.Invalid);
+            pawn.jobs.curDriver.JumpToToil(nextToil);
+        }
+
+        private Toil CreateBatchUnloadToil(Toil gotoDestination)
         {
             Toil unloadToil = ToilMaker.MakeToil("BatchUnloadHauled");
             unloadToil.initAction = () =>
@@ -302,7 +375,10 @@ namespace SadSeal.MegaMod.Hauling.Jobs
                 }
 
                 IntVec3 primaryStoreCell = job.GetTarget(StoreCellInd).Cell;
-                SlotGroup primarySlotGroup = primaryStoreCell.IsValid ? primaryStoreCell.GetSlotGroup(pawn.Map) : null;
+                SlotGroup primarySlotGroup = (primaryStoreCell.IsValid && primaryStoreCell.InBounds(pawn.Map))
+                    ? primaryStoreCell.GetSlotGroup(pawn.Map)
+                    : null;
+                int maxUnloadRedirects = Mathf.Max(8, (HaulModule.ModSettings?.MaxItemsPerTrip ?? 8) * 2);
 
                 for (int i = 0; i < hauledItems.Count; i++)
                 {
@@ -327,6 +403,18 @@ namespace SadSeal.MegaMod.Hauling.Jobs
                             IntVec3 targetCell = cells[cIdx];
                             if (!targetCell.InBounds(pawn.Map) ||
                                 (!targetCell.AdjacentTo8WayOrInside(pawn.Position) && targetCell.DistanceToSquared(primaryStoreCell) > 144))
+                            {
+                                continue;
+                            }
+
+                            if (pawn.Map.reservationManager != null &&
+                                pawn.Map.reservationManager.IsReserved(targetCell) &&
+                                !pawn.Map.reservationManager.ReservedBy(targetCell, pawn))
+                            {
+                                continue;
+                            }
+
+                            if (!pawn.CanReserve(targetCell, 1, -1, null, false))
                             {
                                 continue;
                             }
@@ -365,7 +453,7 @@ namespace SadSeal.MegaMod.Hauling.Jobs
                         }
                     }
 
-                    // 2. If primary storage is full, search for an adjacent valid store cell
+                    // 2. If primary storage is full or incompatible, place in or walk to another valid store cell
                     if (!placed)
                     {
                         if (StoreUtility.TryFindBestBetterStoreCellFor(item, pawn, pawn.Map, StoragePriority.Unstored, pawn.Faction, out IntVec3 altCell, true))
@@ -382,6 +470,22 @@ namespace SadSeal.MegaMod.Hauling.Jobs
                                         altStorage.Notify_ReceivedThing(dropped ?? item);
                                     }
                                 }
+                            }
+                            else if (gotoDestination != null &&
+                                     unloadRedirectCount < maxUnloadRedirects &&
+                                     altCell != primaryStoreCell &&
+                                     pawn.CanReach(altCell, PathEndMode.ClosestTouch, Danger.Some) &&
+                                     pawn.Reserve(altCell, job, 1, -1, null, false))
+                            {
+                                if (primaryStoreCell.IsValid && pawn.Map.reservationManager?.ReservedBy(primaryStoreCell, pawn, job) == true)
+                                {
+                                    pawn.Map.reservationManager.Release(primaryStoreCell, pawn, job);
+                                }
+
+                                unloadRedirectCount++;
+                                job.SetTarget(StoreCellInd, altCell);
+                                pawn.jobs.curDriver.JumpToToil(gotoDestination);
+                                return;
                             }
                         }
                     }

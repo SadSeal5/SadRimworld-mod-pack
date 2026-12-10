@@ -10,12 +10,9 @@ namespace SadSeal.MegaMod.Hauling.Patches
         {
             if (HaulModule.Instance?.IsEnabled != true) return;
 
-            if (value && (HaulModule.ModSettings?.DropOnDraft ?? true))
+            if (value && __instance?.pawn != null && __instance.pawn.Drafted && (HaulModule.ModSettings?.DropOnDraft ?? true))
             {
-                if (__instance?.pawn != null)
-                {
-                    HauledCargoTracker.DropAllHauled(__instance.pawn);
-                }
+                HauledCargoTracker.DropAllHauled(__instance.pawn);
             }
         }
     }

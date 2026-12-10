@@ -37,6 +37,7 @@ namespace SadSeal.MegaMod.Durability.Patches
     {
         public static void Postfix(Thing __instance)
         {
+            if (DurabilityModule.Instance?.IsEnabled != true) return;
             if (Scribe.mode != LoadSaveMode.PostLoadInit) return;
             if (__instance?.def == null || !__instance.def.useHitPoints || __instance.Destroyed) return;
             if (!__instance.def.IsWeapon && !__instance.def.IsApparel) return;

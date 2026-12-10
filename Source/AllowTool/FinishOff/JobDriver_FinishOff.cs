@@ -18,6 +18,9 @@ namespace SadSeal.MegaMod.AllowTool.FinishOff
         {
             this.FailOnDespawnedOrNull(VictimInd);
             this.FailOn(() => !Designator_FinishOff.CanFinishOffPawn(TargetA.Pawn));
+            this.FailOn(() => TargetA.Pawn != null &&
+                              Designator_FinishOff.FinishOffDef != null &&
+                              Map?.designationManager?.DesignationOn(TargetA.Pawn, Designator_FinishOff.FinishOffDef) == null);
 
             AddFinishAction(cond =>
             {

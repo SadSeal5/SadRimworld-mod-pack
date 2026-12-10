@@ -14,6 +14,9 @@ namespace SadSeal.MegaMod.Skills.UI
         private static Vector2 scrollPosition = Vector2.zero;
         private static readonly Dictionary<string, string> textBuffers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private static string globalBuffer = null;
+        private static int cachedSkillDefCount = -1;
+        private static List<SkillDef> cachedSortedSkills;
+        private static string[] cachedSkillLabels;
 
         public static void ClearBuffers()
         {
@@ -21,10 +24,46 @@ namespace SadSeal.MegaMod.Skills.UI
             globalBuffer = null;
         }
 
+        private static void EnsureSkillCache()
+        {
+            int defCount = DefDatabase<SkillDef>.DefCount;
+            if (cachedSortedSkills != null && cachedSkillLabels != null && cachedSkillDefCount == defCount)
+            {
+                return;
+            }
+
+            var skills = DefDatabase<SkillDef>.AllDefsListForReading;
+            if (skills == null)
+            {
+                cachedSortedSkills = new List<SkillDef>();
+                cachedSkillLabels = Array.Empty<string>();
+                cachedSkillDefCount = defCount;
+                return;
+            }
+
+            List<SkillDef> sorted = skills
+                .Where(s => s != null && !string.IsNullOrEmpty(s.defName))
+                .OrderBy(s => s.listOrder)
+                .ToList();
+
+            string[] labels = new string[sorted.Count];
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                SkillDef skill = sorted[i];
+                labels[i] = !string.IsNullOrEmpty(skill.label) ? skill.LabelCap.Resolve() : skill.defName;
+            }
+
+            cachedSortedSkills = sorted;
+            cachedSkillLabels = labels;
+            cachedSkillDefCount = defCount;
+        }
+
         public static void DrawSettings(Rect inRect, SkillSettings settings)
         {
-            var skills = DefDatabase<SkillDef>.AllDefsListForReading;
-            int skillCount = skills != null ? skills.Count : 0;
+            if (settings == null) return;
+
+            EnsureSkillCache();
+            int skillCount = cachedSortedSkills.Count;
             float totalHeight = 415f + (skillCount * 38f);
 
             Rect outRect = new Rect(inRect.x, inRect.y, inRect.width, inRect.height);
@@ -128,29 +167,24 @@ namespace SadSeal.MegaMod.Skills.UI
 
             listing.Gap(6f);
 
-            if (skills != null)
+            for (int i = 0; i < cachedSortedSkills.Count; i++)
             {
-                var sortedSkills = skills.OrderBy(s => s.listOrder).ToList();
-                foreach (SkillDef skill in sortedSkills)
+                SkillDef skill = cachedSortedSkills[i];
+                string key = skill.defName;
+                float currentVal = settings.GetSkillMultiplier(key);
+                string buffer = textBuffers.TryGetValue(key, out string b) ? b : null;
+
+                Rect rowRect = listing.GetRect(32f);
+                string label = cachedSkillLabels[i];
+
+                SadUI.DrawMultiplierRow(rowRect, label, currentVal, ref buffer, newVal =>
                 {
-                    if (skill == null) continue;
+                    settings.SetSkillMultiplier(key, newVal);
+                    settings.activePreset = SkillPreset.Custom;
+                }, labelWidth: 180f);
 
-                    string key = skill.defName;
-                    float currentVal = settings.GetSkillMultiplier(key);
-                    string buffer = textBuffers.TryGetValue(key, out string b) ? b : null;
-
-                    Rect rowRect = listing.GetRect(32f);
-                    string label = !string.IsNullOrEmpty(skill.label) ? skill.LabelCap.Resolve() : skill.defName;
-
-                    SadUI.DrawMultiplierRow(rowRect, label, currentVal, ref buffer, newVal =>
-                    {
-                        settings.SetSkillMultiplier(key, newVal);
-                        settings.activePreset = SkillPreset.Custom;
-                    }, labelWidth: 180f);
-
-                    textBuffers[key] = buffer;
-                    listing.Gap(4f);
-                }
+                textBuffers[key] = buffer;
+                listing.Gap(4f);
             }
 
             listing.End();

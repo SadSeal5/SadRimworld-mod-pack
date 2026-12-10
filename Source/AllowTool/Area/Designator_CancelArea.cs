@@ -25,9 +25,9 @@ namespace SadSeal.MegaMod.AllowTool.Area
 
         public override AcceptanceReport CanDesignateCell(IntVec3 loc)
         {
-            if (!loc.InBounds(Map)) return false;
+            if (Map?.designationManager == null || !loc.InBounds(Map) || loc.Fogged(Map)) return false;
 
-            if (Map.designationManager.AllDesignationsAt(loc).Any())
+            if (Map.designationManager.AllDesignationsAt(loc).Any(des => des.def != null && des.def.designateCancelable))
             {
                 return true;
             }
@@ -47,12 +47,16 @@ namespace SadSeal.MegaMod.AllowTool.Area
 
         public override void DesignateSingleCell(IntVec3 loc)
         {
-            if (!loc.InBounds(Map)) return;
+            if (Map?.designationManager == null || !loc.InBounds(Map) || loc.Fogged(Map)) return;
 
             var cellDesList = Map.designationManager.AllDesignationsAt(loc).ToList();
             for (int i = 0; i < cellDesList.Count; i++)
             {
-                cellDesList[i].Delete();
+                Designation des = cellDesList[i];
+                if (des.def != null && des.def.designateCancelable)
+                {
+                    des.Delete();
+                }
             }
 
             List<Thing> thingList = loc.GetThingList(Map).ToList();
@@ -68,9 +72,9 @@ namespace SadSeal.MegaMod.AllowTool.Area
 
         public override AcceptanceReport CanDesignateThing(Thing t)
         {
-            if (t == null || !t.Spawned || t.Map != Map) return false;
+            if (Map?.designationManager == null || t == null || !t.Spawned || t.Map != Map || t.Position.Fogged(Map)) return false;
 
-            if (Map.designationManager.AllDesignationsOn(t).Any())
+            if (Map.designationManager.AllDesignationsOn(t).Any(des => des.def != null && des.def.designateCancelable))
             {
                 return true;
             }
@@ -85,12 +89,16 @@ namespace SadSeal.MegaMod.AllowTool.Area
 
         public override void DesignateThing(Thing t)
         {
-            if (t == null || !t.Spawned) return;
+            if (Map?.designationManager == null || t == null || !t.Spawned || t.Map != Map || t.Position.Fogged(Map)) return;
 
             var thingDesList = Map.designationManager.AllDesignationsOn(t).ToList();
             for (int i = 0; i < thingDesList.Count; i++)
             {
-                thingDesList[i].Delete();
+                Designation des = thingDesList[i];
+                if (des.def != null && des.def.designateCancelable)
+                {
+                    des.Delete();
+                }
             }
 
             if (t.Faction == Faction.OfPlayer)

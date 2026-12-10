@@ -44,7 +44,7 @@ namespace SadSeal.MegaMod.Skills
                 return globalMultiplier;
             }
 
-            if (def != null && skillMultipliers != null && skillMultipliers.TryGetValue(def.defName, out float mult))
+            if (def != null && !string.IsNullOrEmpty(def.defName) && skillMultipliers != null && skillMultipliers.TryGetValue(def.defName, out float mult))
             {
                 return mult;
             }
@@ -54,6 +54,8 @@ namespace SadSeal.MegaMod.Skills
 
         public float GetSkillMultiplier(string defName)
         {
+            if (string.IsNullOrEmpty(defName)) return 1.0f;
+
             if (skillMultipliers != null && skillMultipliers.TryGetValue(defName, out float mult))
             {
                 return mult;
@@ -63,6 +65,8 @@ namespace SadSeal.MegaMod.Skills
 
         public void SetSkillMultiplier(string defName, float value)
         {
+            if (string.IsNullOrEmpty(defName)) return;
+
             if (skillMultipliers == null)
             {
                 skillMultipliers = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
@@ -139,6 +143,21 @@ namespace SadSeal.MegaMod.Skills
             if (skillMultipliers == null)
             {
                 skillMultipliers = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
+            }
+            else if (Scribe.mode == LoadSaveMode.PostLoadInit || Scribe.mode == LoadSaveMode.LoadingVars)
+            {
+                if (skillMultipliers.Comparer != StringComparer.OrdinalIgnoreCase)
+                {
+                    var rebuilt = new Dictionary<string, float>(skillMultipliers.Count, StringComparer.OrdinalIgnoreCase);
+                    foreach (var kvp in skillMultipliers)
+                    {
+                        if (!string.IsNullOrEmpty(kvp.Key))
+                        {
+                            rebuilt[kvp.Key] = kvp.Value;
+                        }
+                    }
+                    skillMultipliers = rebuilt;
+                }
             }
         }
     }

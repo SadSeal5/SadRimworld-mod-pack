@@ -16,16 +16,6 @@ namespace SadSeal.MegaMod.Durability
                 || (thing.def.IsWeapon && settings.removeWeaponDurability);
         }
 
-        public static void ApplyDurabilitySettings()
-        {
-            // No-op: protection is enforced via Harmony patches without mutating ThingDef.useHitPoints.
-        }
-
-        public static void RestoreDefDefaults()
-        {
-            // No-op: ThingDef.useHitPoints is never mutated.
-        }
-
         public static void RestoreAllDamagedItemsInWorld()
         {
             if (Current.ProgramState != ProgramState.Playing)
@@ -33,55 +23,15 @@ namespace SadSeal.MegaMod.Durability
                 return;
             }
 
+            DurabilitySettings settings = DurabilityModule.ModSettings;
+            if (settings == null)
+            {
+                return;
+            }
+
             int restoredCount = 0;
             HashSet<Thing> processed = new HashSet<Thing>();
-
-            void TryRestore(Thing item)
-            {
-                if (item == null || item.def == null || !item.def.useHitPoints || processed.Contains(item)) return;
-                processed.Add(item);
-
-                if (item.def.IsWeapon || item.def.IsApparel)
-                {
-                    if (item.HitPoints < item.MaxHitPoints)
-                    {
-                        item.HitPoints = item.MaxHitPoints;
-                        restoredCount++;
-                    }
-                }
-            }
-
-            void TryRestorePawnGear(Pawn pawn)
-            {
-                if (pawn == null) return;
-
-                if (pawn.apparel?.WornApparel != null)
-                {
-                    var worn = pawn.apparel.WornApparel;
-                    for (int a = 0; a < worn.Count; a++)
-                    {
-                        TryRestore(worn[a]);
-                    }
-                }
-
-                if (pawn.equipment?.AllEquipmentListForReading != null)
-                {
-                    var eq = pawn.equipment.AllEquipmentListForReading;
-                    for (int e = 0; e < eq.Count; e++)
-                    {
-                        TryRestore(eq[e]);
-                    }
-                }
-
-                if (pawn.inventory?.innerContainer != null)
-                {
-                    var inv = pawn.inventory.innerContainer;
-                    for (int v = 0; v < inv.Count; v++)
-                    {
-                        TryRestore(inv[v]);
-                    }
-                }
-            }
+            HashSet<IThingHolder> visitedHolders = new HashSet<IThingHolder>();
 
             if (Find.Maps != null)
             {
@@ -92,12 +42,7 @@ namespace SadSeal.MegaMod.Durability
                         var allThings = map.listerThings.AllThings;
                         for (int i = 0; i < allThings.Count; i++)
                         {
-                            Thing thing = allThings[i];
-                            TryRestore(thing);
-                            if (thing is Corpse corpse && corpse.InnerPawn != null)
-                            {
-                                TryRestorePawnGear(corpse.InnerPawn);
-                            }
+                            RestoreThingOrContainer(allThings[i], settings, processed, visitedHolders, ref restoredCount);
                         }
                     }
 
@@ -106,7 +51,7 @@ namespace SadSeal.MegaMod.Durability
                         var pawns = map.mapPawns.AllPawns;
                         for (int i = 0; i < pawns.Count; i++)
                         {
-                            TryRestorePawnGear(pawns[i]);
+                            RestoreThingOrContainer(pawns[i], settings, processed, visitedHolders, ref restoredCount);
                         }
                     }
                 }
@@ -117,11 +62,134 @@ namespace SadSeal.MegaMod.Durability
                 var worldPawns = Find.WorldPawns.AllPawnsAlive;
                 for (int i = 0; i < worldPawns.Count; i++)
                 {
-                    TryRestorePawnGear(worldPawns[i]);
+                    RestoreThingOrContainer(worldPawns[i], settings, processed, visitedHolders, ref restoredCount);
                 }
             }
 
             Messages.Message("MegaMod_RestoredGearCount".Translate(restoredCount), MessageTypeDefOf.PositiveEvent, false);
+        }
+
+        private static void RestoreThingOrContainer(
+            Thing t,
+            DurabilitySettings settings,
+            HashSet<Thing> processed,
+            HashSet<IThingHolder> visitedHolders,
+            ref int restoredCount)
+        {
+            if (t == null || t.Destroyed || !processed.Add(t)) return;
+
+            if (t.def != null && t.def.useHitPoints)
+            {
+                bool matchesSetting = (t.def.IsWeapon && settings.removeWeaponDurability)
+                    || (t.def.IsApparel && settings.removeApparelDurability);
+                if (matchesSetting && t.HitPoints < t.MaxHitPoints)
+                {
+                    t.HitPoints = t.MaxHitPoints;
+                    restoredCount++;
+                }
+            }
+
+            if (t is Pawn pawn)
+            {
+                RestorePawnGear(pawn, settings, processed, visitedHolders, ref restoredCount);
+            }
+            else if (t is Corpse corpse && corpse.InnerPawn != null)
+            {
+                RestoreThingOrContainer(corpse.InnerPawn, settings, processed, visitedHolders, ref restoredCount);
+            }
+
+            if (t is IThingHolder holder)
+            {
+                RestoreHolder(holder, settings, processed, visitedHolders, ref restoredCount);
+            }
+
+            if (t is ThingWithComps twc && twc.AllComps != null)
+            {
+                var comps = twc.AllComps;
+                for (int i = 0; i < comps.Count; i++)
+                {
+                    if (comps[i] is IThingHolder compHolder)
+                    {
+                        RestoreHolder(compHolder, settings, processed, visitedHolders, ref restoredCount);
+                    }
+                }
+            }
+        }
+
+        private static void RestorePawnGear(
+            Pawn pawn,
+            DurabilitySettings settings,
+            HashSet<Thing> processed,
+            HashSet<IThingHolder> visitedHolders,
+            ref int restoredCount)
+        {
+            if (pawn == null) return;
+
+            if (pawn.apparel?.WornApparel != null)
+            {
+                var worn = pawn.apparel.WornApparel;
+                for (int a = 0; a < worn.Count; a++)
+                {
+                    RestoreThingOrContainer(worn[a], settings, processed, visitedHolders, ref restoredCount);
+                }
+            }
+
+            if (pawn.equipment?.AllEquipmentListForReading != null)
+            {
+                var eq = pawn.equipment.AllEquipmentListForReading;
+                for (int e = 0; e < eq.Count; e++)
+                {
+                    RestoreThingOrContainer(eq[e], settings, processed, visitedHolders, ref restoredCount);
+                }
+            }
+
+            if (pawn.inventory?.innerContainer != null)
+            {
+                var inv = pawn.inventory.innerContainer;
+                for (int v = 0; v < inv.Count; v++)
+                {
+                    RestoreThingOrContainer(inv[v], settings, processed, visitedHolders, ref restoredCount);
+                }
+            }
+
+            if (pawn.carryTracker?.CarriedThing != null)
+            {
+                RestoreThingOrContainer(pawn.carryTracker.CarriedThing, settings, processed, visitedHolders, ref restoredCount);
+            }
+        }
+
+        private static void RestoreHolder(
+            IThingHolder holder,
+            DurabilitySettings settings,
+            HashSet<Thing> processed,
+            HashSet<IThingHolder> visitedHolders,
+            ref int restoredCount)
+        {
+            if (holder == null || !visitedHolders.Add(holder)) return;
+
+            ThingOwner directlyHeld = holder.GetDirectlyHeldThings();
+            if (directlyHeld != null)
+            {
+                for (int i = 0; i < directlyHeld.Count; i++)
+                {
+                    RestoreThingOrContainer(directlyHeld[i], settings, processed, visitedHolders, ref restoredCount);
+                }
+            }
+
+            List<IThingHolder> childHolders = new List<IThingHolder>();
+            holder.GetChildHolders(childHolders);
+            for (int i = 0; i < childHolders.Count; i++)
+            {
+                IThingHolder child = childHolders[i];
+                if (child is Thing childThing)
+                {
+                    RestoreThingOrContainer(childThing, settings, processed, visitedHolders, ref restoredCount);
+                }
+                else
+                {
+                    RestoreHolder(child, settings, processed, visitedHolders, ref restoredCount);
+                }
+            }
         }
     }
 }

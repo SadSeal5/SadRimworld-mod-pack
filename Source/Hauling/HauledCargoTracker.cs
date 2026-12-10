@@ -101,15 +101,30 @@ namespace SadSeal.MegaMod.Hauling
         {
             if (pawn == null) return;
 
+            Map map = pawn.MapHeld ?? pawn.Map;
+            IntVec3 dropPos = pawn.PositionHeld.IsValid ? pawn.PositionHeld : pawn.Position;
+
+            if (map == null || !dropPos.IsValid)
+            {
+                if (pawn.Destroyed || pawn.Dead)
+                {
+                    Clear(pawn);
+                }
+                else
+                {
+                    PruneMissingItems(pawn);
+                }
+                return;
+            }
+
+            PruneMissingItems(pawn);
+
             List<Thing> toDrop = GetHauledThings(pawn);
             if (toDrop.Count == 0)
             {
                 Clear(pawn);
                 return;
             }
-
-            Map map = pawn.MapHeld ?? pawn.Map;
-            IntVec3 dropPos = pawn.PositionHeld.IsValid ? pawn.PositionHeld : pawn.Position;
 
             for (int i = 0; i < toDrop.Count; i++)
             {
@@ -118,13 +133,50 @@ namespace SadSeal.MegaMod.Hauling
                 {
                     Unregister(pawn, item);
                 }
-                else if (map != null && dropPos.IsValid && pawn.inventory.innerContainer.TryDrop(item, dropPos, map, ThingPlaceMode.Near, out Thing dropped))
+                else if (pawn.inventory.innerContainer.TryDrop(item, dropPos, map, ThingPlaceMode.Near, out Thing dropped))
                 {
                     if (dropped != null)
                     {
                         dropped.SetForbidden(forbidden, false);
                     }
                     Unregister(pawn, item);
+                }
+            }
+        }
+
+        private static void PruneMissingItems(Pawn pawn)
+        {
+            if (pawn == null) return;
+
+            lock (syncLock)
+            {
+                if (!trackedCargo.TryGetValue(pawn.thingIDNumber, out var set) || set.Count == 0)
+                {
+                    trackedCargo.Remove(pawn.thingIDNumber);
+                    return;
+                }
+
+                var container = pawn.inventory?.innerContainer;
+                if (container == null || container.Count == 0)
+                {
+                    trackedCargo.Remove(pawn.thingIDNumber);
+                    return;
+                }
+
+                var validIds = new HashSet<int>();
+                for (int i = 0; i < container.Count; i++)
+                {
+                    Thing item = container[i];
+                    if (item != null && !item.Destroyed)
+                    {
+                        validIds.Add(item.thingIDNumber);
+                    }
+                }
+
+                set.RemoveWhere(id => !validIds.Contains(id));
+                if (set.Count == 0)
+                {
+                    trackedCargo.Remove(pawn.thingIDNumber);
                 }
             }
         }

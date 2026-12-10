@@ -61,8 +61,18 @@ namespace SadSeal.MegaMod.AllowTool.HaulUrgently
 
         public override void DesignateThing(Thing t)
         {
-            if (HaulUrgentlyDef == null || t == null) return;
-            Map.designationManager.AddDesignation(new Designation(t, HaulUrgentlyDef));
+            if (HaulUrgentlyDef == null || t == null || Map?.designationManager == null) return;
+
+            if (Map.designationManager.DesignationOn(t, HaulUrgentlyDef) == null)
+            {
+                Map.designationManager.AddDesignation(new Designation(t, HaulUrgentlyDef));
+            }
+
+            if (t.def != null && t.def.designateHaulable && !t.def.alwaysHaulable &&
+                Map.designationManager.DesignationOn(t, DesignationDefOf.Haul) == null)
+            {
+                Map.designationManager.AddDesignation(new Designation(t, DesignationDefOf.Haul));
+            }
         }
 
         public override void SelectedUpdate()
