@@ -141,7 +141,7 @@ namespace SadSeal.MegaMod.AutoArm
                     (defName[i + 1] == 'm' || defName[i + 1] == 'M') &&
                     (defName[i + 2] == 'p' || defName[i + 2] == 'P'))
                 {
-                    bool startOk = i == 0 || !char.IsLetter(defName[i - 1]) || char.IsLower(defName[i - 1]);
+                    bool startOk = i == 0 || !char.IsLetter(defName[i - 1]) || (char.IsLower(defName[i - 1]) && char.IsUpper(defName[i]));
                     bool endOk = i + 3 == defName.Length || !char.IsLetter(defName[i + 3]) ||
                         (char.IsUpper(defName[i + 3]) && (i + 4 == defName.Length || char.IsLower(defName[i + 4])));
                     if (startOk && endOk) return true;

@@ -55,6 +55,11 @@ namespace SadSeal.MegaMod.QoL.Patches.Work
                 __result = null;
                 return false;
             }
+            if (uft.ingredients != null && !uft.ingredients.TrueForAll(x => x != null && bill.IsFixedOrAllowedIngredient(x.def)))
+            {
+                __result = null;
+                return false;
+            }
             if (!(bill.billStack?.billGiver is Thing billGiver))
             {
                 __result = null;

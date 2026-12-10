@@ -208,6 +208,36 @@ namespace SadSeal.MegaMod.Incubation.Patches
                 }
             }
         }
+        internal static void SetOverflowTicks(int vatId, int overflow)
+        {
+            if (overflow > 0)
+            {
+                embryoOverflowTicks[vatId] = overflow;
+            }
+            else
+            {
+                embryoOverflowTicks.Remove(vatId);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Building_GrowthVat), nameof(Building_GrowthVat.ExposeData))]
+    public static class Building_GrowthVat_ExposeData_Patch
+    {
+        [HarmonyPrepare]
+        public static bool Prepare() => ModsConfig.BiotechActive;
+
+        [HarmonyPostfix]
+        public static void Postfix(Building_GrowthVat __instance)
+        {
+            if (__instance == null) return;
+            Building_GrowthVat_Tick_Patch.TryGetOverflowTicks(__instance.thingIDNumber, out int overflow);
+            Scribe_Values.Look(ref overflow, "sadSealEmbryoOverflowTicks", 0);
+            if (Scribe.mode == LoadSaveMode.LoadingVars || Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                Building_GrowthVat_Tick_Patch.SetOverflowTicks(__instance.thingIDNumber, overflow);
+            }
+        }
     }
 
     [HarmonyPatch]
