@@ -24,7 +24,9 @@ namespace SadSeal.MegaMod.QoL.Patches.Pawn
             if (QoLModule.ModSettings?.enableSnapOut != true) return false;
             if (calmer == null || target == null || calmer == target) return false;
             if (!calmer.Spawned || !target.Spawned) return false;
-            if (calmer.Downed || calmer.InMentalState || target.Downed) return false;
+            if (calmer.Drafted || calmer.Downed || calmer.InMentalState || target.Downed) return false;
+            if (calmer.health?.capacities?.CapableOf(PawnCapacityDefOf.Talking) != true) return false;
+            if (target.health?.capacities?.CapableOf(PawnCapacityDefOf.Hearing) != true) return false;
             if (target.RaceProps == null || !target.RaceProps.Humanlike) return false;
             if (target.Faction != Faction.OfPlayer) return false;
             if (!target.InMentalState) return false;
@@ -80,8 +82,9 @@ namespace SadSeal.MegaMod.QoL.Patches.Pawn
                 Verse.Pawn target = TargetPawn;
                 if (target == null) return;
 
-                if (pawn.Position.DistanceToSquared(target.Position) > 25)
+                if (target.Map != pawn.Map || pawn.Position.DistanceToSquared(target.Position) > 25)
                 {
+                    SnapOutUtility.SetCooldown(target);
                     EndJobWith(JobCondition.Incompletable);
                     return;
                 }
@@ -177,7 +180,8 @@ namespace SadSeal.MegaMod.QoL.Patches.Pawn
             if (opts == null) return;
             if (QoLModule.Instance?.IsEnabled != true) return;
             if (QoLModule.ModSettings?.enableSnapOut != true) return;
-            if (pawn == null || !pawn.IsColonistPlayerControlled) return;
+            if (pawn == null || !pawn.IsColonistPlayerControlled || pawn.Drafted) return;
+            if (pawn.health?.capacities?.CapableOf(PawnCapacityDefOf.Talking) != true) return;
 
             IntVec3 cell = IntVec3.FromVector3(clickPos);
             Map map = pawn.Map;

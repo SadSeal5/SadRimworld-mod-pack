@@ -11,6 +11,9 @@
   <MegaMod_AutoArm_Close>Close</MegaMod_AutoArm_Close>
   <MegaMod_AutoArm_CategoryRanged>Ranged</MegaMod_AutoArm_CategoryRanged>
   <MegaMod_AutoArm_CategoryMelee>Melee</MegaMod_AutoArm_CategoryMelee>
+  <MegaMod_AutoArm_ColWeapon>Weapon</MegaMod_AutoArm_ColWeapon>
+  <MegaMod_AutoArm_ColDefName>defName</MegaMod_AutoArm_ColDefName>
+  <MegaMod_AutoArm_ColCategory>Category</MegaMod_AutoArm_ColCategory>
   <MegaMod_AutoArm_GizmoEnable>Auto-arm</MegaMod_AutoArm_GizmoEnable>
   <MegaMod_AutoArm_GizmoEnableDesc>Enable or disable automatic weapon upgrades for this colonist.</MegaMod_AutoArm_GizmoEnableDesc>
   <MegaMod_AutoArm_GizmoPreference>Weapon preference: {0}</MegaMod_AutoArm_GizmoPreference>

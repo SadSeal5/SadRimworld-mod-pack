@@ -9,6 +9,9 @@
     <Nullable>disable</Nullable>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <Optimize>true</Optimize>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
 
     <!-- Defaults match the author's machine. Override them in Source/local.props
          (see local.props.example) or via the RimWorldDir / HarmonyDir MSBuild properties. -->

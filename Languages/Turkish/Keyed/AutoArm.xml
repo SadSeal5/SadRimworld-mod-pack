@@ -11,6 +11,9 @@
   <MegaMod_AutoArm_Close>Kapat</MegaMod_AutoArm_Close>
   <MegaMod_AutoArm_CategoryRanged>Menzilli</MegaMod_AutoArm_CategoryRanged>
   <MegaMod_AutoArm_CategoryMelee>Yakın Dövüş</MegaMod_AutoArm_CategoryMelee>
+  <MegaMod_AutoArm_ColWeapon>Silah</MegaMod_AutoArm_ColWeapon>
+  <MegaMod_AutoArm_ColDefName>defName</MegaMod_AutoArm_ColDefName>
+  <MegaMod_AutoArm_ColCategory>Kategori</MegaMod_AutoArm_ColCategory>
   <MegaMod_AutoArm_GizmoEnable>Otomatik Kuşanma</MegaMod_AutoArm_GizmoEnable>
   <MegaMod_AutoArm_GizmoEnableDesc>Bu kolonici için otomatik silah yükseltmelerini açın veya kapatın.</MegaMod_AutoArm_GizmoEnableDesc>
   <MegaMod_AutoArm_GizmoPreference>Silah tercihi: {0}</MegaMod_AutoArm_GizmoPreference>

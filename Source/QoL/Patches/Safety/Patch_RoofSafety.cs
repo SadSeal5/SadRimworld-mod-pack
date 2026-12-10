@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using RimWorld;
@@ -9,13 +10,95 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
 {
     public static class RoofSafetyUtility
     {
+        private const int CacheTtlTicks = 60;
+
+        private readonly struct RoofCacheKey : IEquatable<RoofCacheKey>
+        {
+            public readonly int MapId;
+            public readonly IntVec3 Position;
+
+            public RoofCacheKey(int mapId, IntVec3 position)
+            {
+                MapId = mapId;
+                Position = position;
+            }
+
+            public bool Equals(RoofCacheKey other) => MapId == other.MapId && Position == other.Position;
+            public override bool Equals(object obj) => obj is RoofCacheKey other && Equals(other);
+
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    return (MapId * 397) ^ Position.GetHashCode();
+                }
+            }
+        }
+
+        private readonly struct RoofCacheEntry
+        {
+            public readonly int TargetId;
+            public readonly int CachedTick;
+            public readonly bool WillCollapse;
+
+            public RoofCacheEntry(int targetId, int cachedTick, bool willCollapse)
+            {
+                TargetId = targetId;
+                CachedTick = cachedTick;
+                WillCollapse = willCollapse;
+            }
+        }
+
         private static readonly Dictionary<int, int> lastWarningTickByTargetId = new Dictionary<int, int>();
         private static readonly HashSet<IntVec3> candidateRoofCells = new HashSet<IntVec3>();
+        private static readonly Dictionary<RoofCacheKey, RoofCacheEntry> collapseCache = new Dictionary<RoofCacheKey, RoofCacheEntry>();
+
+        private static Map activeMap;
+        private static Thing activeTarget;
+        private static IntVec3 activeRc;
+        private static bool activeSupported;
+
+        private static readonly Predicate<IntVec3> floodFillPassCheck = FloodFillPassCheck;
+        private static readonly Func<IntVec3, bool> floodFillProcessor = FloodFillProcessor;
 
         public static void ClearCache()
         {
             lastWarningTickByTargetId.Clear();
             candidateRoofCells.Clear();
+            collapseCache.Clear();
+            activeMap = null;
+            activeTarget = null;
+        }
+
+        public static void InvalidateCache()
+        {
+            if (collapseCache.Count > 0)
+            {
+                collapseCache.Clear();
+            }
+        }
+
+        private static bool FloodFillPassCheck(IntVec3 x)
+        {
+            return (x.Roofed(activeMap) || x == activeRc) && x.InHorDistOf(activeRc, 6.9f);
+        }
+
+        private static bool FloodFillProcessor(IntVec3 x)
+        {
+            for (int d = 0; d < 5; d++)
+            {
+                IntVec3 adj = x + GenAdj.CardinalDirectionsAndInside[d];
+                if (adj.InBounds(activeMap) && adj.InHorDistOf(activeRc, 6.9f))
+                {
+                    Building edifice = adj.GetEdifice(activeMap);
+                    if (edifice != null && edifice != activeTarget && edifice.def != null && edifice.def.holdsRoof)
+                    {
+                        activeSupported = true;
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         public static void NotifyRoofSafetyPrevented(Verse.Pawn pawn, Thing target)
@@ -28,7 +111,7 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
                 if (currentTick - lastTick < 300) return;
             }
             lastWarningTickByTargetId[targetId] = currentTick;
-            string pawnName = pawn != null ? pawn.LabelShort : "Colonist";
+            string pawnName = pawn?.LabelShort ?? ("Colonist".CanTranslate() ? "Colonist".Translate().Resolve() : "Colonist");
             Messages.Message("MegaMod_RoofSafety_Prevented".Translate(pawnName, target.LabelShort), target, MessageTypeDefOf.CautionInput, false);
         }
 
@@ -40,6 +123,19 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
             if (map == null) map = target.Map;
             if (map == null || target.def == null) return false;
             if (!target.def.holdsRoof) return false;
+
+            TickManager tickManager = Find.TickManager;
+            int currentTick = tickManager != null ? tickManager.TicksGame : -1;
+            RoofCacheKey cacheKey = new RoofCacheKey(map.uniqueID, target.Position);
+
+            if (tickManager != null &&
+                collapseCache.TryGetValue(cacheKey, out RoofCacheEntry cached) &&
+                cached.TargetId == target.thingIDNumber &&
+                currentTick >= cached.CachedTick &&
+                currentTick - cached.CachedTick < CacheTtlTicks)
+            {
+                return cached.WillCollapse;
+            }
 
             RoofGrid roofGrid = map.roofGrid;
             if (roofGrid == null || map.floodFiller == null) return false;
@@ -61,43 +157,40 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
                 }
             }
 
+            bool result = false;
+            activeMap = map;
+            activeTarget = target;
             try
             {
                 foreach (IntVec3 rc in candidateRoofCells)
                 {
-                    bool supported = false;
-                    map.floodFiller.FloodFill(
-                        rc,
-                        (IntVec3 x) => (x.Roofed(map) || x == rc) && x.InHorDistOf(rc, 6.9f),
-                        (IntVec3 x) =>
-                        {
-                            for (int d = 0; d < 5; d++)
-                            {
-                                IntVec3 adj = x + GenAdj.CardinalDirectionsAndInside[d];
-                                if (adj.InBounds(map) && adj.InHorDistOf(rc, 6.9f))
-                                {
-                                    Building edifice = adj.GetEdifice(map);
-                                    if (edifice != null && edifice != target && edifice.def != null && edifice.def.holdsRoof)
-                                    {
-                                        supported = true;
-                                        return true;
-                                    }
-                                }
-                            }
-                            return false;
-                        });
-                    if (!supported)
+                    activeRc = rc;
+                    activeSupported = false;
+                    map.floodFiller.FloodFill(rc, floodFillPassCheck, floodFillProcessor);
+                    if (!activeSupported)
                     {
-                        return true;
+                        result = true;
+                        break;
                     }
                 }
             }
             finally
             {
                 candidateRoofCells.Clear();
+                activeMap = null;
+                activeTarget = null;
             }
 
-            return false;
+            if (tickManager != null)
+            {
+                if (collapseCache.Count >= 4096)
+                {
+                    collapseCache.Clear();
+                }
+                collapseCache[cacheKey] = new RoofCacheEntry(target.thingIDNumber, currentTick, result);
+            }
+
+            return result;
         }
     }
 
@@ -248,6 +341,39 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
                     });
                 }
                 yield return toil;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(RoofGrid), nameof(RoofGrid.SetRoof))]
+    public static class Patch_RoofGrid_SetRoof_RoofSafety
+    {
+        public static void Postfix()
+        {
+            RoofSafetyUtility.InvalidateCache();
+        }
+    }
+
+    [HarmonyPatch(typeof(Thing), nameof(Thing.SpawnSetup))]
+    public static class Patch_Thing_SpawnSetup_RoofSafety
+    {
+        public static void Postfix(Thing __instance)
+        {
+            if (__instance is Building && __instance.def != null && __instance.def.holdsRoof)
+            {
+                RoofSafetyUtility.InvalidateCache();
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Thing), nameof(Thing.DeSpawn))]
+    public static class Patch_Thing_DeSpawn_RoofSafety
+    {
+        public static void Postfix(Thing __instance)
+        {
+            if (__instance is Building && __instance.def != null && __instance.def.holdsRoof)
+            {
+                RoofSafetyUtility.InvalidateCache();
             }
         }
     }

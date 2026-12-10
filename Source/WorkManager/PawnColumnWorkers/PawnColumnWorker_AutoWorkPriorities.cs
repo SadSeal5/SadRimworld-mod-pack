@@ -10,7 +10,7 @@ namespace SadSeal.MegaMod.WorkManager.PawnColumnWorkers
         public override void DoCell(Rect rect, Pawn pawn, PawnTable table)
         {
             if (WorkManagerModule.Instance?.IsEnabled != true) return;
-            if (pawn == null || pawn.Dead || pawn.IsSlaveOfColony || pawn.workSettings == null || !pawn.workSettings.EverWork)
+            if (pawn == null || pawn.Dead || pawn.IsSlaveOfColony || pawn.IsQuestLodger() || pawn.workSettings == null || !pawn.workSettings.EverWork)
             {
                 return;
             }
@@ -39,6 +39,7 @@ namespace SadSeal.MegaMod.WorkManager.PawnColumnWorkers
 
         public override void DoHeader(Rect rect, PawnTable table)
         {
+            if (WorkManagerModule.Instance?.IsEnabled != true) return;
             base.DoHeader(rect, table);
             GUI.color = Color.white;
             Rect iconRect = new Rect(rect.x + (rect.width - 16f) * 0.5f, rect.y + (rect.height - 16f) * 0.5f, 16f, 16f);

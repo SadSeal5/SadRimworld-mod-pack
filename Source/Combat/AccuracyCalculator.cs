@@ -13,14 +13,14 @@ namespace SadSeal.MegaMod.Combat
             {
                 float baseVanillaAcc = acc ?? ((caster is Pawn) ? caster.GetStatValue(StatDefOf.ShootingAccuracyPawn) : (caster?.GetStatValue(StatDefOf.ShootingAccuracyTurret) ?? 1f));
                 float vanillaNum = Mathf.Pow(baseVanillaAcc, distance);
-                return ApplyDistanceFactors(caster, distance, vanillaNum);
+                return Mathf.Clamp(ApplyDistanceFactors(caster, distance, vanillaNum), 0.0201f, 0.999f);
             }
 
             if (caster != null && !settings.affectTurrets && !(caster is Pawn))
             {
                 float baseVanillaAcc = acc ?? (caster.GetStatValue(StatDefOf.ShootingAccuracyTurret));
                 float vanillaNum = Mathf.Pow(baseVanillaAcc, distance);
-                return ApplyDistanceFactors(caster, distance, vanillaNum);
+                return Mathf.Clamp(ApplyDistanceFactors(caster, distance, vanillaNum), 0.0201f, 0.999f);
             }
 
             float baseAcc;

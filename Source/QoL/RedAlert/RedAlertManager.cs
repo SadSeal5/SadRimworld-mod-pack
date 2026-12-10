@@ -41,6 +41,7 @@ namespace SadSeal.MegaMod.QoL.RedAlert
             {
                 safeArea = map.areaManager.AllAreas.FirstOrDefault(a =>
                 {
+                    if (a == null || !a.AssignableAsAllowed()) return false;
                     string label = a.Label;
                     if (string.IsNullOrEmpty(label)) return false;
                     return label.IndexOf("Bunker", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -75,7 +76,7 @@ namespace SadSeal.MegaMod.QoL.RedAlert
                         }
                         else
                         {
-                            if (pawn.drafter != null && !pawn.drafter.Drafted && !pawn.Downed)
+                            if (pawn.drafter != null && !pawn.drafter.Drafted && !pawn.Downed && !pawn.InMentalState && !pawn.Deathresting)
                             {
                                 pawn.drafter.Drafted = true;
                                 autoDraftedPawns.Add(pawn);
@@ -109,9 +110,16 @@ namespace SadSeal.MegaMod.QoL.RedAlert
             foreach (var kvp in savedAllowedAreas)
             {
                 Pawn pawn = kvp.Key;
-                if (pawn != null && !pawn.Dead && pawn.Spawned && pawn.playerSettings != null)
+                if (pawn != null && !pawn.Dead && pawn.Spawned && pawn.Map == map && pawn.playerSettings != null)
                 {
-                    pawn.playerSettings.AreaRestrictionInPawnCurrentMap = kvp.Value;
+                    if (kvp.Value == null || (map.areaManager?.AllAreas != null && map.areaManager.AllAreas.Contains(kvp.Value)))
+                    {
+                        pawn.playerSettings.AreaRestrictionInPawnCurrentMap = kvp.Value;
+                    }
+                    else
+                    {
+                        pawn.playerSettings.AreaRestrictionInPawnCurrentMap = null;
+                    }
                 }
             }
             savedAllowedAreas.Clear();

@@ -9,21 +9,18 @@ namespace SadSeal.MegaMod.QoL.Patches.Production
     public static class BillClipboard
     {
         private static readonly List<Bill> clipboard = new List<Bill>();
-        private static ThingDef sourceTableDef;
 
         public static bool HasCopiedBills => clipboard.Count > 0;
 
         public static void ClearClipboard()
         {
             clipboard.Clear();
-            sourceTableDef = null;
         }
 
         public static void CopyBillsFrom(Building_WorkTable table)
         {
             clipboard.Clear();
             if (table == null || table.BillStack == null) return;
-            sourceTableDef = table.def;
 
             foreach (Bill bill in table.BillStack.Bills)
             {

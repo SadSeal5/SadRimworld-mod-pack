@@ -13,6 +13,8 @@ namespace SadSeal.MegaMod.AutoArm.UI
 
         private readonly AutoArmSettings settings;
         private string searchKey = string.Empty;
+        private string lastSearchKey = null;
+        private List<ThingDef> filteredWeapons;
         private Vector2 scrollPosition = Vector2.zero;
         private static List<ThingDef> cachedWeapons;
 
@@ -64,9 +66,9 @@ namespace SadSeal.MegaMod.AutoArm.UI
             Widgets.DrawLightHighlight(headerRect);
 
             Widgets.Label(new Rect(headerRect.x + 6f, headerRect.y + 2f, 30f, 22f), "✓");
-            Widgets.Label(new Rect(headerRect.x + 40f, headerRect.y + 2f, 240f, 22f), "Weapon".Translate());
-            Widgets.Label(new Rect(headerRect.x + 290f, headerRect.y + 2f, 260f, 22f), "defName");
-            Widgets.Label(new Rect(headerRect.x + 560f, headerRect.y + 2f, 120f, 22f), "Category".Translate());
+            Widgets.Label(new Rect(headerRect.x + 40f, headerRect.y + 2f, 240f, 22f), "MegaMod_AutoArm_ColWeapon".Translate());
+            Widgets.Label(new Rect(headerRect.x + 290f, headerRect.y + 2f, 260f, 22f), "MegaMod_AutoArm_ColDefName".Translate());
+            Widgets.Label(new Rect(headerRect.x + 560f, headerRect.y + 2f, 120f, 22f), "MegaMod_AutoArm_ColCategory".Translate());
 
             // List area
             float listY = headerY + 28f;
@@ -74,11 +76,7 @@ namespace SadSeal.MegaMod.AutoArm.UI
             float listHeight = inRect.height - (listY - inRect.y) - bottomBarH - 8f;
             Rect outRect = new Rect(inRect.x, listY, inRect.width, listHeight);
 
-            var matches = cachedWeapons.Where(w =>
-                string.IsNullOrEmpty(searchKey) ||
-                w.LabelCap.Resolve().IndexOf(searchKey, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                w.defName.IndexOf(searchKey, StringComparison.OrdinalIgnoreCase) >= 0
-            ).ToList();
+            List<ThingDef> matches = GetFilteredWeapons();
 
             float rowHeight = 28f;
             Rect viewRect = new Rect(0f, 0f, inRect.width - 18f, matches.Count * rowHeight);
@@ -188,6 +186,27 @@ namespace SadSeal.MegaMod.AutoArm.UI
             }
         }
 
+        private List<ThingDef> GetFilteredWeapons()
+        {
+            string currentKey = searchKey ?? string.Empty;
+            if (filteredWeapons == null || !string.Equals(currentKey, lastSearchKey, StringComparison.Ordinal))
+            {
+                lastSearchKey = currentKey;
+                if (string.IsNullOrEmpty(currentKey))
+                {
+                    filteredWeapons = cachedWeapons;
+                }
+                else
+                {
+                    filteredWeapons = cachedWeapons.Where(w =>
+                        w.LabelCap.Resolve().IndexOf(currentKey, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        w.defName.IndexOf(currentKey, StringComparison.OrdinalIgnoreCase) >= 0
+                    ).ToList();
+                }
+            }
+            return filteredWeapons;
+        }
+
         private void ExcludeAllExplosives()
         {
             if (settings.blacklistedWeapons == null) settings.blacklistedWeapons = new HashSet<string>();
@@ -198,7 +217,7 @@ namespace SadSeal.MegaMod.AutoArm.UI
                 bool isExplosive = lower.Contains("grenade") || lower.Contains("molotov") ||
                                   lower.Contains("doomsday") || lower.Contains("rocket") ||
                                   lower.Contains("orbital") || lower.Contains("tornado") ||
-                                  lower.Contains("emp") || lower.Contains("smoke") ||
+                                  WeaponClassifier.IsEmpWeaponName(w.defName) || lower.Contains("smoke") ||
                                   lower.Contains("firefoam") || lower.Contains("triple") ||
                                   lower.Contains("mortar") || lower.Contains("bomb");
 

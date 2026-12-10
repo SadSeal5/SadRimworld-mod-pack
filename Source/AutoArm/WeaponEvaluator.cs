@@ -28,46 +28,7 @@ namespace SadSeal.MegaMod.AutoArm
 
             float score = 0f;
 
-            if (cat == WeaponCategory.RangedSingleShot)
-            {
-                VerbProperties verb = weapon.def.Verbs?.FirstOrDefault(v => v.isPrimary) ?? weapon.def.Verbs?.FirstOrDefault();
-                if (verb == null) return 0f;
-
-                float ap = 0.15f;
-                if (verb.defaultProjectile != null && verb.defaultProjectile.projectile != null)
-                {
-                    ap = verb.defaultProjectile.projectile.GetArmorPenetration(weapon);
-                }
-
-                float accTouch = weapon.GetStatValue(StatDefOf.AccuracyTouch);
-                float accShort = weapon.GetStatValue(StatDefOf.AccuracyShort);
-                float accMed = weapon.GetStatValue(StatDefOf.AccuracyMedium);
-                float accLong = weapon.GetStatValue(StatDefOf.AccuracyLong);
-                float avgAcc = Mathf.Clamp((accTouch + accShort * 2f + accMed * 2f + accLong) / 6f, 0.1f, 1.0f);
-
-                string name = weapon.def.defName.ToLowerInvariant();
-                float range = verb.range;
-                bool isLongShot = weapon.def.weaponClasses != null && weapon.def.weaponClasses.Any(wc => wc.defName == "LongShots");
-
-                float baseTierScore = 15f;
-                if (range > 35f || isLongShot || name.Contains("sniper") || name.Contains("lance") ||
-                    name.Contains("antimateriel") || name.Contains("anti-materiel"))
-                {
-                    baseTierScore = 50f;
-                }
-                else if (range >= 26f || name.Contains("rifle") || name.Contains("bow") ||
-                         name.Contains("bolt") || name.Contains("musket"))
-                {
-                    baseTierScore = 30f;
-                }
-                else
-                {
-                    baseTierScore = 15f;
-                }
-
-                score = baseTierScore * (1f + ap * 0.5f) * avgAcc;
-            }
-            else if (cat == WeaponCategory.RangedBurst)
+            if (cat == WeaponCategory.RangedSingleShot || cat == WeaponCategory.RangedBurst)
             {
                 VerbProperties verb = weapon.def.Verbs?.FirstOrDefault(v => v.isPrimary) ?? weapon.def.Verbs?.FirstOrDefault();
                 if (verb == null) return 0f;
@@ -75,14 +36,17 @@ namespace SadSeal.MegaMod.AutoArm
                 float burst = Mathf.Max(1f, (float)verb.burstShotCount);
                 float warmup = verb.warmupTime;
                 float cooldown = weapon.GetStatValue(StatDefOf.RangedWeapon_Cooldown);
-                float cycleTime = Mathf.Max(0.2f, warmup + cooldown);
+                float burstDuration = (burst > 1f && verb.ticksBetweenBurstShots > 0)
+                    ? (burst - 1f) * verb.ticksBetweenBurstShots / 60f
+                    : 0f;
+                float cycleTime = Mathf.Max(0.2f, warmup + cooldown + burstDuration);
 
                 float dmg = 10f;
                 float ap = 0.15f;
                 if (verb.defaultProjectile != null && verb.defaultProjectile.projectile != null)
                 {
                     dmg = verb.defaultProjectile.projectile.GetDamageAmount(weapon);
-                    ap = verb.defaultProjectile.projectile.GetArmorPenetration(weapon);
+                    ap = Mathf.Max(0f, verb.defaultProjectile.projectile.GetArmorPenetration(weapon));
                 }
 
                 float accTouch = weapon.GetStatValue(StatDefOf.AccuracyTouch);
@@ -91,7 +55,20 @@ namespace SadSeal.MegaMod.AutoArm
                 float accLong = weapon.GetStatValue(StatDefOf.AccuracyLong);
                 float avgAcc = Mathf.Clamp((accTouch + accShort * 2f + accMed * 2f + accLong) / 6f, 0.1f, 1.0f);
 
-                score = (dmg * burst) / cycleTime * avgAcc * (1f + ap);
+                float range = Mathf.Max(1f, verb.range);
+                float rangeBonus = 0.55f + Mathf.Min(range, 28f) * 0.016f + Mathf.Clamp((range - 37f) * 0.025f, 0f, 0.22f);
+                float apFactor = 1f + ap * 0.5f + Mathf.Min(0.25f, ap * ap * 0.75f);
+
+                score = (dmg * burst) / cycleTime * avgAcc * apFactor * rangeBonus;
+
+                if (cat == WeaponCategory.RangedSingleShot)
+                {
+                    // Modest weighting for extreme-range / high-AP precision rifles (Sniper Rifle, Charge Lance)
+                    // so they stay strong in-tier without inflating Bolt-Action Rifle or Greatbow above Assault/Charge Rifles.
+                    float rangeEdge = Mathf.Clamp((range - 38f) * 0.02f, 0f, 0.15f);
+                    float apEdge = Mathf.Clamp((ap - 0.34f) * 1.4f, 0f, 0.25f);
+                    score *= 1f + rangeEdge + apEdge;
+                }
             }
             else if (cat == WeaponCategory.MeleeSharp || cat == WeaponCategory.MeleeBlunt)
             {

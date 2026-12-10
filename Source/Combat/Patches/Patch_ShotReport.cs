@@ -12,12 +12,13 @@ namespace SadSeal.MegaMod.Combat.Patches
         {
             if (CombatModule.Instance?.IsEnabled != true) return true;
 
-            if (CombatModule.ModSettings != null && CombatModule.ModSettings.enableAccuracyOverhaul)
-            {
-                __result = AccuracyCalculator.CalculateShooterFactor(caster, distance, acc);
-                return false;
-            }
-            return true;
+            var settings = CombatModule.ModSettings;
+            if (settings == null || !settings.enableAccuracyOverhaul) return true;
+            if (settings.accuracyMode == AccuracyFormulaMode.Vanilla) return true;
+            if (!settings.affectTurrets && !(caster is Pawn)) return true;
+
+            __result = AccuracyCalculator.CalculateShooterFactor(caster, distance, acc);
+            return false;
         }
     }
 }

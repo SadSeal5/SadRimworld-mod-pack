@@ -1,4 +1,5 @@
 using SadSeal.Core.Modules;
+using SadSeal.MegaMod.WorkManager.Core;
 using SadSeal.MegaMod.WorkManager.UI;
 using UnityEngine;
 
@@ -29,6 +30,7 @@ namespace SadSeal.MegaMod.WorkManager
 
         public override void OnGameEnded()
         {
+            WorkPriorityManager.ClearCache();
             WorkManagerGameComponent.ResetInstance();
         }
     }

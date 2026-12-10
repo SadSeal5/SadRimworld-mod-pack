@@ -88,7 +88,7 @@ namespace SadSeal.MegaMod.TimeFlow.SmartSleep
                     break;
                 }
 
-                List<Pawn> colonists = map.mapPawns?.FreeColonists;
+                List<Pawn> colonists = map.mapPawns?.FreeColonistsSpawned;
                 if (colonists == null) continue;
 
                 for (int i = 0; i < colonists.Count; i++)
@@ -105,7 +105,7 @@ namespace SadSeal.MegaMod.TimeFlow.SmartSleep
                         break;
                     }
 
-                    if (c.Downed) continue;
+                    if (c.Downed || c.Deathresting) continue;
 
                     // Accurate vanilla awake check
                     if (RestUtility.Awake(c))

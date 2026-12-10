@@ -49,6 +49,12 @@ namespace SadSeal.MegaMod.QoL.Patches.Work
         {
             if (QoLModule.Instance?.IsEnabled != true || QoLModule.ModSettings?.noJobAuthors != true) return true;
             if (pawn == null || uft == null || bill == null || uft.Creator == pawn) return true;
+            if (!uft.Spawned || uft.Destroyed || uft.IsForbidden(pawn) ||
+                !pawn.CanReserveAndReach(uft, PathEndMode.ClosestTouch, pawn.NormalMaxDanger()))
+            {
+                __result = null;
+                return false;
+            }
             if (!(bill.billStack?.billGiver is Thing billGiver))
             {
                 __result = null;

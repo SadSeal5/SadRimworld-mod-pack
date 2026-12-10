@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using Verse;
@@ -6,6 +8,8 @@ namespace SadSeal.MegaMod.WorkManager.UI
 {
     public static class WorkManagerTextures
     {
+        private static readonly HashSet<string> failedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         private static Texture2D globalOn;
         private static Texture2D globalOff;
         private static Texture2D pawnOn;
@@ -33,6 +37,8 @@ namespace SadSeal.MegaMod.WorkManager.UI
 
             foreach (var path in paths)
             {
+                if (failedPaths.Contains(path)) continue;
+
                 var tex = ContentFinder<Texture2D>.Get(path, false);
                 if (tex != null && tex != BaseContent.BadTex)
                 {
@@ -42,15 +48,19 @@ namespace SadSeal.MegaMod.WorkManager.UI
             }
 
             // Direct filesystem fallback if ContentFinder failed
-            try
+            foreach (var path in paths)
             {
+                if (failedPaths.Contains(path)) continue;
+
                 foreach (var mod in LoadedModManager.RunningMods)
                 {
+                    if (mod == null || string.IsNullOrEmpty(mod.RootDir) || !Directory.Exists(mod.RootDir)) continue;
+
                     string pkg = mod.PackageIdPlayerFacing?.ToLowerInvariant() ?? "";
                     string name = mod.Name?.ToLowerInvariant() ?? "";
                     if (pkg.Contains("sadseal") || pkg.Contains("workmanager") || name.Contains("sadseal") || name.Contains("work manager") || name.Contains("mega mod"))
                     {
-                        foreach (var path in paths)
+                        try
                         {
                             string fileName = Path.GetFileName(path) + ".png";
                             string[] files = Directory.GetFiles(mod.RootDir, fileName, SearchOption.AllDirectories);
@@ -63,12 +73,18 @@ namespace SadSeal.MegaMod.WorkManager.UI
                                     cached = tex;
                                     return cached;
                                 }
+                                UnityEngine.Object.Destroy(tex);
                             }
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Warning($"[SadSeal.WorkManager] Failed to load texture '{path}': {ex.Message}");
                         }
                     }
                 }
+
+                failedPaths.Add(path);
             }
-            catch { }
 
             cached = BaseContent.BadTex;
             return cached;

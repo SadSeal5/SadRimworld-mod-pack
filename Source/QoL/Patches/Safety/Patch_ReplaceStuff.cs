@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using RimWorld;
@@ -76,6 +77,21 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
         public static bool IsWall(ThingDef def)
         {
             if (def == null || def.IsFrame || def.IsBlueprint || def.mineable || typeof(Mineable).IsAssignableFrom(def.thingClass)) return false;
+            if (def.thingClass != null &&
+                (typeof(Building_TempControl).IsAssignableFrom(def.thingClass) ||
+                 typeof(Building_Cooler).IsAssignableFrom(def.thingClass) ||
+                 typeof(Building_Vent).IsAssignableFrom(def.thingClass)))
+            {
+                return false;
+            }
+            if (def.defName != null &&
+                (def.defName == "Cooler" ||
+                 def.defName == "Vent" ||
+                 def.defName.IndexOf("Cooler", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 def.defName.EndsWith("Vent", StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
             if (def.building != null && def.building.isPlaceOverableWall) return true;
             if (def.holdsRoof && def.fillPercent >= 1f && def.passability == Traversability.Impassable) return true;
             return def == ThingDefOf.Wall || (def.defName != null && def.defName.Contains("Wall"));
@@ -122,25 +138,22 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
             if (pawn?.Map == null || t == null) return true;
             if (!Patch_ReplaceStuff.IsPlayerDeconstructible(t)) return true;
 
-            List<Thing> thingList = t.Position.GetThingList(pawn.Map);
-            for (int i = 0; i < thingList.Count; i++)
+            foreach (IntVec3 cell in t.OccupiedRect())
             {
-                if (thingList[i] is Blueprint bp)
+                if (!cell.InBounds(pawn.Map)) continue;
+
+                List<Thing> thingList = cell.GetThingList(pawn.Map);
+                for (int i = 0; i < thingList.Count; i++)
                 {
-                    BuildableDef newDef = bp.def?.entityDefToBuild;
-                    if (newDef != null && Patch_ReplaceStuff.CanReplaceDefs(newDef, t.def))
+                    Thing item = thingList[i];
+                    if (item is Blueprint || item is Frame)
                     {
-                        __result = false;
-                        return false;
-                    }
-                }
-                if (thingList[i] is Frame frame)
-                {
-                    BuildableDef newDef = frame.def?.entityDefToBuild;
-                    if (newDef != null && Patch_ReplaceStuff.CanReplaceDefs(newDef, t.def))
-                    {
-                        __result = false;
-                        return false;
+                        BuildableDef newDef = item.def?.entityDefToBuild;
+                        if (newDef != null && Patch_ReplaceStuff.CanReplaceDefs(newDef, t.def))
+                        {
+                            __result = false;
+                            return false;
+                        }
                     }
                 }
             }
@@ -185,7 +198,7 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
             if (QoLModule.ModSettings?.enableReplaceStuff != true) return;
             if (entDef == null || map == null) return;
 
-            ThingDef effectiveStuff = stuffDef ?? thing?.Stuff;
+            ThingDef effectiveStuff = stuffDef ?? thing?.GetInnerIfMinified()?.Stuff;
 
             // When newThingDef == oldDef, ensure replacement is only allowed if the stuff is different
             // E.g. Slate Wall over Wood Wall is allowed, but Slate Wall over Slate Wall is rejected.
@@ -197,10 +210,24 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
                 for (int i = 0; i < things.Count; i++)
                 {
                     Thing th = things[i];
-                    if (th is Building b && !(b is Frame) && !(th is Blueprint) && !b.Destroyed && b.def == entDef && b.Stuff == effectiveStuff)
+                    if (!(th is Building b) || b is Frame || th is Blueprint || b.Destroyed) continue;
+
+                    if (b.def == entDef && b.Stuff == effectiveStuff)
                     {
                         __result = new AcceptanceReport("IdenticalThingExists".Translate());
                         return;
+                    }
+
+                    if (Patch_ReplaceStuff.CanReplaceDefs(entDef, b.def))
+                    {
+                        AcceptanceReport deconstructible = b.DeconstructibleBy(Faction.OfPlayer);
+                        if (!deconstructible.Accepted)
+                        {
+                            __result = string.IsNullOrEmpty(deconstructible.Reason)
+                                ? new AcceptanceReport("SpaceAlreadyOccupied".CanTranslate() ? "SpaceAlreadyOccupied".Translate().Resolve() : "Space already occupied.")
+                                : deconstructible;
+                            return;
+                        }
                     }
                 }
             }
@@ -259,17 +286,6 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
             if (Patch_ReplaceStuff.isReplacingBuilding)
             {
                 return false; // Skip collapse check during replacement
-            }
-
-            if (t != null && map != null)
-            {
-                foreach (Thing item in map.thingGrid.ThingsListAt(t.Position))
-                {
-                    if (item is Frame f && f.def?.entityDefToBuild is ThingDef td1 && td1.holdsRoof)
-                    {
-                        return false; // Replacement frame is present propping up the roof
-                    }
-                }
             }
 
             return true;

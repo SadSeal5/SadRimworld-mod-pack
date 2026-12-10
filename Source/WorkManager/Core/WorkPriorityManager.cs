@@ -60,6 +60,12 @@ namespace SadSeal.MegaMod.WorkManager.Core
         {
         }
 
+        public static void ClearCache()
+        {
+            capablePawns.Clear();
+            candidateScores.Clear();
+        }
+
         public override void MapComponentTick()
         {
             base.MapComponentTick();
@@ -108,7 +114,7 @@ namespace SadSeal.MegaMod.WorkManager.Core
 
             // Collect capable player colonists on this map
             capablePawns.Clear();
-            var freeColonists = map.mapPawns.FreeColonists;
+            var freeColonists = map.mapPawns.FreeColonistsSpawned;
             if (freeColonists == null || freeColonists.Count == 0) return;
 
             for (int i = 0; i < freeColonists.Count; i++)

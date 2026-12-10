@@ -15,6 +15,15 @@ namespace SadSeal.MegaMod.AutoArm
 
     public class CompAutoArm : ThingComp
     {
+        private static Texture2D cachedEnableIcon;
+        private static Texture2D cachedPreferenceIcon;
+
+        private static Texture2D EnableIcon =>
+            cachedEnableIcon ??= ContentFinder<Texture2D>.Get("UI/Designators/ForbidOff", false) ?? TexCommand.DesirePower;
+
+        private static Texture2D PreferenceIcon =>
+            cachedPreferenceIcon ??= ContentFinder<Texture2D>.Get("UI/Commands/Attack", false) ?? TexCommand.DesirePower;
+
         public bool enabled = true;
         public WeaponCategory preferredCategory = WeaponCategory.None;
         public bool isCategoryLocked = false;
@@ -40,7 +49,7 @@ namespace SadSeal.MegaMod.AutoArm
             {
                 defaultLabel = "MegaMod_AutoArm_GizmoEnable".Translate(),
                 defaultDesc = "MegaMod_AutoArm_GizmoEnableDesc".Translate(),
-                icon = ContentFinder<Texture2D>.Get("UI/Commands/ForbidOff", false) ?? TexCommand.DesirePower,
+                icon = EnableIcon,
                 isActive = () => enabled,
                 toggleAction = () => { enabled = !enabled; }
             };
@@ -49,7 +58,7 @@ namespace SadSeal.MegaMod.AutoArm
             {
                 defaultLabel = "MegaMod_AutoArm_GizmoPreference".Translate(GetPreferenceLabel()),
                 defaultDesc = "MegaMod_AutoArm_GizmoPreferenceDesc".Translate(),
-                icon = ContentFinder<Texture2D>.Get("UI/Commands/Attack", false) ?? TexCommand.DesirePower,
+                icon = PreferenceIcon,
                 action = OpenPreferenceMenu
             };
         }

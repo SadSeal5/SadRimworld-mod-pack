@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Text;
 using HarmonyLib;
 using UnityEngine;
@@ -172,7 +173,7 @@ namespace SadSeal.MegaMod.Combat.Patches
                 Patch_Projectile_Subclasses.MarkDamageHandled();
                 if (explanation != null)
                 {
-                    explanation.AppendLine("LethalRanged_DamageMult".Translate() + ": x" + settings.damageMultiplier.ToStringPercent() + " (" + __result + ")");
+                    explanation.AppendLine("LethalRanged_DamageMult".Translate() + ": x" + settings.damageMultiplier.ToString("0.##", CultureInfo.InvariantCulture) + " (" + __result + ")");
                 }
             }
         }
@@ -199,7 +200,7 @@ namespace SadSeal.MegaMod.Combat.Patches
                 Patch_Projectile_Subclasses.MarkApHandled();
                 if (explanation != null)
                 {
-                    explanation.AppendLine("LethalRanged_ApMult".Translate() + ": x" + settings.armorPenetrationMultiplier.ToStringPercent() + " (" + __result.ToStringPercent() + ")");
+                    explanation.AppendLine("LethalRanged_ApMult".Translate() + ": x" + settings.armorPenetrationMultiplier.ToString("0.##", CultureInfo.InvariantCulture) + " (" + __result.ToStringPercent() + ")");
                 }
             }
         }

@@ -57,7 +57,7 @@ namespace SadSeal.MegaMod.WorkManager.Core
 
             isDirty = false;
 
-            var freeColonists = map.mapPawns.FreeColonists;
+            var freeColonists = map.mapPawns.FreeColonistsSpawned;
             if (freeColonists == null || freeColonists.Count == 0) return;
 
             var comp = WorkManagerGameComponent.Instance;

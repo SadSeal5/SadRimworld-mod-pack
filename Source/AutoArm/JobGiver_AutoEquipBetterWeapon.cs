@@ -8,6 +8,13 @@ namespace SadSeal.MegaMod.AutoArm
 {
     public class JobGiver_AutoEquipBetterWeapon : ThinkNode_JobGiver
     {
+        private static readonly Dictionary<int, int> fallbackNextCheckTicks = new Dictionary<int, int>();
+
+        public static void ClearCooldownCache()
+        {
+            fallbackNextCheckTicks.Clear();
+        }
+
         protected override Job TryGiveJob(Pawn pawn)
         {
             if (AutoArmModule.Instance?.IsEnabled != true) return null;
@@ -42,11 +49,19 @@ namespace SadSeal.MegaMod.AutoArm
             }
 
             int currentTick = Find.TickManager.TicksGame;
+            int intervalTicks = Mathf.Max(600, settings.checkIntervalSeconds * 60);
             if (comp != null)
             {
                 if (currentTick < comp.nextCheckTick) return null;
-                int intervalTicks = Mathf.Max(600, settings.checkIntervalSeconds * 60);
                 comp.nextCheckTick = currentTick + intervalTicks + Rand.Range(-60, 60);
+            }
+            else
+            {
+                if (fallbackNextCheckTicks.TryGetValue(pawn.thingIDNumber, out int nextTick) && currentTick < nextTick)
+                {
+                    return null;
+                }
+                fallbackNextCheckTicks[pawn.thingIDNumber] = currentTick + intervalTicks + Rand.Range(-60, 60);
             }
 
             // A category lock is a hard filter. Without a lock the category is

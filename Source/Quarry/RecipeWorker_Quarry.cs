@@ -160,43 +160,49 @@ namespace SadSeal.MegaMod.Quarry
             }
 
             float roll = Rand.Range(0f, total);
+            float cumulative = 0f;
+            ThingDef fallbackDef = ThingDefOf.Steel;
+            int fallbackMin = 20;
+            int fallbackMax = 45;
 
-            if (roll < wSteel)
+            if (TryPickWeighted(ThingDefOf.Steel, wSteel, 20, 45, roll, ref cumulative, ref fallbackDef, ref fallbackMin, ref fallbackMax, out count)) return ThingDefOf.Steel;
+            if (TryPickWeighted(ThingDefOf.Plasteel, wPlasteel, 8, 20, roll, ref cumulative, ref fallbackDef, ref fallbackMin, ref fallbackMax, out count)) return ThingDefOf.Plasteel;
+            if (TryPickWeighted(ThingDefOf.Uranium, wUranium, 6, 15, roll, ref cumulative, ref fallbackDef, ref fallbackMin, ref fallbackMax, out count)) return ThingDefOf.Uranium;
+            if (TryPickWeighted(ThingDefOf.ComponentIndustrial, wComp, 1, 2, roll, ref cumulative, ref fallbackDef, ref fallbackMin, ref fallbackMax, out count)) return ThingDefOf.ComponentIndustrial;
+            if (TryPickWeighted(ThingDefOf.Gold, wGold, 5, 15, roll, ref cumulative, ref fallbackDef, ref fallbackMin, ref fallbackMax, out count)) return ThingDefOf.Gold;
+            if (TryPickWeighted(ThingDefOf.Silver, wSilver, 30, 75, roll, ref cumulative, ref fallbackDef, ref fallbackMin, ref fallbackMax, out count)) return ThingDefOf.Silver;
+
+            count = Rand.RangeInclusive(fallbackMin, fallbackMax);
+            return fallbackDef;
+        }
+
+        private static bool TryPickWeighted(
+            ThingDef def,
+            float weight,
+            int minCount,
+            int maxCount,
+            float roll,
+            ref float cumulative,
+            ref ThingDef fallbackDef,
+            ref int fallbackMin,
+            ref int fallbackMax,
+            out int count)
+        {
+            if (weight > 0f)
             {
-                count = Rand.RangeInclusive(20, 45);
-                return ThingDefOf.Steel;
-            }
-            roll -= wSteel;
-
-            if (roll < wPlasteel)
-            {
-                count = Rand.RangeInclusive(8, 20);
-                return ThingDefOf.Plasteel;
-            }
-            roll -= wPlasteel;
-
-            if (roll < wUranium)
-            {
-                count = Rand.RangeInclusive(6, 15);
-                return ThingDefOf.Uranium;
-            }
-            roll -= wUranium;
-
-            if (roll < wComp)
-            {
-                count = Rand.RangeInclusive(1, 2);
-                return ThingDefOf.ComponentIndustrial;
-            }
-            roll -= wComp;
-
-            if (roll < wGold)
-            {
-                count = Rand.RangeInclusive(5, 15);
-                return ThingDefOf.Gold;
+                fallbackDef = def;
+                fallbackMin = minCount;
+                fallbackMax = maxCount;
+                cumulative += weight;
+                if (roll < cumulative)
+                {
+                    count = Rand.RangeInclusive(minCount, maxCount);
+                    return true;
+                }
             }
 
-            count = Rand.RangeInclusive(30, 75);
-            return ThingDefOf.Silver;
+            count = 0;
+            return false;
         }
     }
 

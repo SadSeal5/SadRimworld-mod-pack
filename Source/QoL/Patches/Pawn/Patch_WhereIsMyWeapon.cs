@@ -84,13 +84,13 @@ namespace SadSeal.MegaMod.QoL.Patches.Pawn
                 }
 
                 // Eligible to retrieve weapon!
-                if (weapon.IsForbidden(pawn))
-                {
-                    weapon.SetForbidden(false, false);
-                }
-
                 if (pawn.CanReach(weapon, PathEndMode.ClosestTouch, Danger.Some) && pawn.CanReserve(weapon))
                 {
+                    if (weapon.IsForbidden(pawn))
+                    {
+                        weapon.SetForbidden(false, false);
+                    }
+
                     Job job = JobMaker.MakeJob(JobDefOf.Equip, weapon);
                     pawn.jobs?.jobQueue?.EnqueueFirst(job);
                     if (toRemove == null) toRemove = new List<Verse.Pawn>();
@@ -139,6 +139,9 @@ namespace SadSeal.MegaMod.QoL.Patches.Pawn
 
     public static class Patch_WhereIsMyWeapon
     {
+        private static readonly AccessTools.FieldRef<Pawn_HealthTracker, Verse.Pawn> HealthTrackerPawnRef =
+            AccessTools.FieldRefAccess<Pawn_HealthTracker, Verse.Pawn>("pawn");
+
         [HarmonyPatch(typeof(Pawn_HealthTracker), "MakeDowned")]
         public static class Patch_MakeDowned
         {
@@ -147,7 +150,7 @@ namespace SadSeal.MegaMod.QoL.Patches.Pawn
                 if (QoLModule.Instance?.IsEnabled != true) return;
                 if (QoLModule.ModSettings?.whereIsMyWeapon != true) return;
 
-                Verse.Pawn pawn = Traverse.Create(__instance).Field("pawn").GetValue<Verse.Pawn>();
+                Verse.Pawn pawn = __instance != null ? HealthTrackerPawnRef(__instance) : null;
                 if (pawn != null && pawn.IsColonist && pawn.equipment?.Primary != null)
                 {
                     var comp = WhereIsMyWeaponGameComponent.GetInstance();
@@ -167,7 +170,7 @@ namespace SadSeal.MegaMod.QoL.Patches.Pawn
                 if (QoLModule.Instance?.IsEnabled != true) return;
                 if (QoLModule.ModSettings?.whereIsMyWeapon != true) return;
 
-                Verse.Pawn pawn = Traverse.Create(__instance).Field("pawn").GetValue<Verse.Pawn>();
+                Verse.Pawn pawn = __instance != null ? HealthTrackerPawnRef(__instance) : null;
                 if (pawn == null || !pawn.IsColonist || !pawn.Spawned || pawn.Dead || pawn.Destroyed) return;
 
                 var comp = WhereIsMyWeaponGameComponent.GetInstance();
@@ -192,13 +195,13 @@ namespace SadSeal.MegaMod.QoL.Patches.Pawn
                         return;
                     }
 
-                    if (weapon.IsForbidden(pawn))
-                    {
-                        weapon.SetForbidden(false, false);
-                    }
-
                     if (pawn.CanReach(weapon, PathEndMode.ClosestTouch, Danger.Some) && pawn.CanReserve(weapon))
                     {
+                        if (weapon.IsForbidden(pawn))
+                        {
+                            weapon.SetForbidden(false, false);
+                        }
+
                         comp.DroppedWeapons.Remove(pawn);
                         Job job = JobMaker.MakeJob(JobDefOf.Equip, weapon);
                         pawn.jobs?.jobQueue?.EnqueueFirst(job);

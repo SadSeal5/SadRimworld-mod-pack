@@ -1,7 +1,9 @@
+using SadSeal.Common;
 using SadSeal.Core.Modules;
 using SadSeal.MegaMod.QoL.Patches.Pawn;
 using SadSeal.MegaMod.QoL.Patches.Production;
 using SadSeal.MegaMod.QoL.Patches.Safety;
+using SadSeal.MegaMod.QoL.Patches.Work;
 using SadSeal.MegaMod.QoL.UI;
 using UnityEngine;
 
@@ -30,6 +32,10 @@ namespace SadSeal.MegaMod.QoL
             {
                 QoLApplier.ApplyAll();
             }
+            else
+            {
+                DefUtility.DisableWorkGiver("SadQoL_CalmDown");
+            }
         }
 
         public override void DrawSettings(Rect inRect)
@@ -41,6 +47,7 @@ namespace SadSeal.MegaMod.QoL
         {
             SnapOutUtility.ClearCache();
             RoofSafetyUtility.ClearCache();
+            Patch_SmoothWallsFirst.ClearCache();
             WhereIsMyWeaponGameComponent.ResetInstance();
             BillClipboard.ClearClipboard();
             Patch_ReplaceStuff.ResetState();

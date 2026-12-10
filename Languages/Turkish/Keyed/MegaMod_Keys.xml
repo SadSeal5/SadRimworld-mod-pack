@@ -441,7 +441,7 @@
   <MegaMod_SnapOut_Success>{0}, {1} adlı kolonisti başarıyla sakinleştirdi!</MegaMod_SnapOut_Success>
   <MegaMod_SnapOut_Failed>{0}, {1} adlı kolonisti bu sefer sakinleştiremedi.</MegaMod_SnapOut_Failed>
   <MegaMod_QoLEnableBillQoL>Üretim Yönetimi &amp; Pano (Clipboard)</MegaMod_QoLEnableBillQoL>
-  <MegaMod_QoLEnableBillQoL_Desc>Tezgahlar arası üretim emirlerini kopyalayıp yapıştırmayı ve gerekli malzeme bittiğinde emirleri otomatik askıya almayı sağlar.</MegaMod_QoLEnableBillQoL_Desc>
+  <MegaMod_QoLEnableBillQoL_Desc>Uyumlu tezgahlar arasında üretim emirlerini kopyalayıp yapıştırmak için pano butonları ekler.</MegaMod_QoLEnableBillQoL_Desc>
   <MegaMod_BillAutoSuspended>{1} tezgahındaki '{0}' emri askıya alındı: gerekli malzemeler eksik.</MegaMod_BillAutoSuspended>
   <MegaMod_BillAutoResumed>{1} tezgahındaki '{0}' emri devam ettirildi: gerekli malzemeler artık mevcut.</MegaMod_BillAutoResumed>
   <MegaMod_CopyBills>Emirleri Kopyala</MegaMod_CopyBills>
@@ -527,7 +527,7 @@
   <MegaMod_TimeFlow_Title>Akıllı Hız &amp; Zaman Akışı</MegaMod_TimeFlow_Title>
   <MegaMod_TimeFlow_Desc>Geliştirici modu olmadan 4x süper hız, çatışmada zorunlu yavaşlamaları engelleme ve akıllı uyku hızlandırması.</MegaMod_TimeFlow_Desc>
   <MegaMod_TimeFlow_UnlockSuperSpeed>4x Süper Hız Kilidini Aç</MegaMod_TimeFlow_UnlockSuperSpeed>
-  <MegaMod_TimeFlow_UnlockSuperSpeed_Desc>Geliştirici moduna ihtiyaç duymadan 4x ultra hız butonunu ve '4' kısayolunu arayüzde etkinleştirir.</MegaMod_TimeFlow_UnlockSuperSpeed_Desc>
+  <MegaMod_TimeFlow_UnlockSuperSpeed_Desc>Geliştirici moduna ihtiyaç duymadan '4' kısayol tuşuyla 4x ultra hızı etkinleştirir.</MegaMod_TimeFlow_UnlockSuperSpeed_Desc>
   <MegaMod_TimeFlow_DisableForcedSlowdown>Zorunlu Olay Yavaşlamasını Devre Dışı Bırak</MegaMod_TimeFlow_DisableForcedSlowdown>
   <MegaMod_TimeFlow_DisableForcedSlowdown_Desc>Baskınlar, çatışmalar ve hasar anında oyun hızının zorla 1x hızına düşürülmesini engeller.</MegaMod_TimeFlow_DisableForcedSlowdown_Desc>
   <MegaMod_TimeFlow_SmartSleep>Akıllı Uyku Hızlandırması</MegaMod_TimeFlow_SmartSleep>

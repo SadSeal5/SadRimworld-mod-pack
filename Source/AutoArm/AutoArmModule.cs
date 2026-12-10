@@ -26,5 +26,10 @@ namespace SadSeal.MegaMod.AutoArm
         {
             AutoArmSettingsDrawer.DrawSettings(inRect, Settings);
         }
+
+        public override void OnGameEnded()
+        {
+            JobGiver_AutoEquipBetterWeapon.ClearCooldownCache();
+        }
     }
 }

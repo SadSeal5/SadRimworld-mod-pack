@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using RimWorld;
+using SadSeal.MegaMod.QoL.Patches.Work;
+using UnityEngine;
 using Verse;
 
 namespace SadSeal.MegaMod.QoL
@@ -17,6 +19,9 @@ namespace SadSeal.MegaMod.QoL
 
         private static readonly Dictionary<ThingDef, FilthSnapshot> originalFilthSettings = new Dictionary<ThingDef, FilthSnapshot>();
         private static bool originalFilthCached;
+
+        private static readonly Dictionary<ThingDef, int> originalChunkStackLimits = new Dictionary<ThingDef, int>();
+        private static bool originalChunkStackLimitsCached;
 public static void ApplyAll()
         {
             if (QoLModule.Instance?.IsEnabled == false) return;
@@ -112,41 +117,57 @@ public static void ApplyAll()
             }
         }
 
+        private static bool IsChunkDef(ThingDef def)
+        {
+            if (def == null || def.category != ThingCategory.Item) return false;
+            if (def == ThingDefOf.ChunkSlagSteel) return true;
+            if (def.thingCategories == null) return false;
+
+            for (int i = 0; i < def.thingCategories.Count; i++)
+            {
+                for (ThingCategoryDef cat = def.thingCategories[i]; cat != null; cat = cat.parent)
+                {
+                    if (cat == ThingCategoryDefOf.Chunks || cat == ThingCategoryDefOf.StoneChunks)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         public static void ApplyChunkStackLimits(bool stackable, int limit)
         {
             if (QoLModule.Instance?.IsEnabled != true) return;
-            int targetLimit = stackable ? limit : 1;
-            foreach (ThingDef def in DefDatabase<ThingDef>.AllDefs)
+
+            if (!originalChunkStackLimitsCached)
             {
-                if (def.category == ThingCategory.Item &&
-                    ((def.thingCategories != null && def.thingCategories.Contains(ThingCategoryDefOf.StoneChunks)) ||
-                     def == ThingDefOf.ChunkSlagSteel ||
-                     (def.defName != null && def.defName.Contains("Chunk"))))
+                foreach (ThingDef def in DefDatabase<ThingDef>.AllDefs)
                 {
-                    def.stackLimit = targetLimit;
+                    if (IsChunkDef(def))
+                    {
+                        originalChunkStackLimits[def] = def.stackLimit;
+                    }
                 }
+                originalChunkStackLimitsCached = true;
+            }
+
+            int clampedLimit = Mathf.Max(1, limit);
+            foreach (var kvp in originalChunkStackLimits)
+            {
+                ThingDef def = kvp.Key;
+                if (def == null) continue;
+                def.stackLimit = stackable ? clampedLimit : kvp.Value;
             }
         }
 
         public static void ApplySmoothPriorities(bool smoothWallsFirst)
         {
             if (QoLModule.Instance?.IsEnabled != true) return;
-            WorkGiverDef wall = DefDatabase<WorkGiverDef>.GetNamedSilentFail("ConstructSmoothWall");
-            WorkGiverDef floor = DefDatabase<WorkGiverDef>.GetNamedSilentFail("ConstructSmoothFloor");
-
-            if (wall != null && floor != null)
-            {
-                if (smoothWallsFirst)
-                {
-                    wall.priorityInType = 110;
-                    floor.priorityInType = 90;
-                }
-                else
-                {
-                    wall.priorityInType = 100;
-                    floor.priorityInType = 100;
-                }
-            }
+            // Wall-before-floor ordering is enforced at runtime by Patch_SmoothWallsFirst;
+            // mutating WorkGiverDef.priorityInType post-ResolveReferences neither re-sorts nor stays below ConstructFinishFrames.
+            Patch_SmoothWallsFirst.ClearCache();
         }
 
         public static void ApplyTreeLifespan(bool treesDontDie)

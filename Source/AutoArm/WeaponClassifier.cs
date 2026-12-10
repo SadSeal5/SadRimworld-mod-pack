@@ -96,7 +96,7 @@ namespace SadSeal.MegaMod.AutoArm
             if (lower.Contains("grenade") || lower.Contains("molotov") ||
                 lower.Contains("doomsday") || lower.Contains("rocket") ||
                 lower.Contains("orbital") || lower.Contains("tornado") ||
-                lower.Contains("emp") || lower.Contains("smoke") ||
+                IsEmpWeaponName(def.defName) || lower.Contains("smoke") ||
                 lower.Contains("firefoam") || lower.Contains("triple"))
             {
                 return true;
@@ -118,6 +118,33 @@ namespace SadSeal.MegaMod.AutoArm
                             return true;
                         }
                     }
+                }
+            }
+
+            return false;
+        }
+
+        internal static bool IsEmpWeaponName(string defName)
+        {
+            if (string.IsNullOrEmpty(defName)) return false;
+
+            string lower = defName.ToLowerInvariant();
+            if (lower == "emp" || lower.StartsWith("emp_") || lower.EndsWith("_emp") ||
+                lower.Contains("_emp_") || lower.Contains("grenadeemp") || lower.Contains("launcheremp"))
+            {
+                return true;
+            }
+
+            for (int i = 0; i <= defName.Length - 3; i++)
+            {
+                if ((defName[i] == 'e' || defName[i] == 'E') &&
+                    (defName[i + 1] == 'm' || defName[i + 1] == 'M') &&
+                    (defName[i + 2] == 'p' || defName[i + 2] == 'P'))
+                {
+                    bool startOk = i == 0 || !char.IsLetter(defName[i - 1]) || char.IsLower(defName[i - 1]);
+                    bool endOk = i + 3 == defName.Length || !char.IsLetter(defName[i + 3]) ||
+                        (char.IsUpper(defName[i + 3]) && (i + 4 == defName.Length || char.IsLower(defName[i + 4])));
+                    if (startOk && endOk) return true;
                 }
             }
 

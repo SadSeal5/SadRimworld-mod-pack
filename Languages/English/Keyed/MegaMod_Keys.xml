@@ -441,7 +441,7 @@
   <MegaMod_SnapOut_Success>{0} successfully calmed down {1} from their mental break!</MegaMod_SnapOut_Success>
   <MegaMod_SnapOut_Failed>{0} attempted to calm down {1}, but could not reach them this time.</MegaMod_SnapOut_Failed>
   <MegaMod_QoLEnableBillQoL>Bill Management &amp; Clipboard</MegaMod_QoLEnableBillQoL>
-  <MegaMod_QoLEnableBillQoL_Desc>Adds bill clipboard copy/paste between workbenches, and automatically suspends production bills when required ingredients are missing.</MegaMod_QoLEnableBillQoL_Desc>
+  <MegaMod_QoLEnableBillQoL_Desc>Adds bill clipboard copy and paste buttons between compatible workbenches.</MegaMod_QoLEnableBillQoL_Desc>
   <MegaMod_BillAutoSuspended>Bill '{0}' on {1} was auto-suspended: required ingredients are missing.</MegaMod_BillAutoSuspended>
   <MegaMod_BillAutoResumed>Bill '{0}' on {1} was auto-resumed: required ingredients are now available.</MegaMod_BillAutoResumed>
   <MegaMod_CopyBills>Copy Bills</MegaMod_CopyBills>
@@ -527,7 +527,7 @@
   <MegaMod_TimeFlow_Title>Smart Speed &amp; Time Flow</MegaMod_TimeFlow_Title>
   <MegaMod_TimeFlow_Desc>4x Super Speed without dev mode, prevention of forced combat slowdowns, and smart sleep fast-forward.</MegaMod_TimeFlow_Desc>
   <MegaMod_TimeFlow_UnlockSuperSpeed>Unlock 4x Super Speed</MegaMod_TimeFlow_UnlockSuperSpeed>
-  <MegaMod_TimeFlow_UnlockSuperSpeed_Desc>Enables the 4x ultrafast speed button in the main UI and enables the '4' hotkey without needing Developer Mode.</MegaMod_TimeFlow_UnlockSuperSpeed_Desc>
+  <MegaMod_TimeFlow_UnlockSuperSpeed_Desc>Enables 4x ultrafast speed via the '4' hotkey without needing Developer Mode.</MegaMod_TimeFlow_UnlockSuperSpeed_Desc>
   <MegaMod_TimeFlow_DisableForcedSlowdown>Disable Forced Event Slowdown</MegaMod_TimeFlow_DisableForcedSlowdown>
   <MegaMod_TimeFlow_DisableForcedSlowdown_Desc>Prevents raids, combat, and damage events from forcibly dropping game speed to 1x.</MegaMod_TimeFlow_DisableForcedSlowdown_Desc>
   <MegaMod_TimeFlow_SmartSleep>Smart Sleep Fast-Forward</MegaMod_TimeFlow_SmartSleep>
