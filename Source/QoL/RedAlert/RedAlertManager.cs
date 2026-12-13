@@ -70,7 +70,11 @@ namespace SadSeal.MegaMod.QoL.RedAlert
                         {
                             if (pawn.playerSettings != null && safeArea != null)
                             {
-                                savedAllowedAreas[pawn] = pawn.playerSettings.AreaRestrictionInPawnCurrentMap;
+                                // Keep the original restriction if one is already pending restore.
+                                if (!savedAllowedAreas.ContainsKey(pawn))
+                                {
+                                    savedAllowedAreas[pawn] = pawn.playerSettings.AreaRestrictionInPawnCurrentMap;
+                                }
                                 pawn.playerSettings.AreaRestrictionInPawnCurrentMap = safeArea;
                             }
                         }
@@ -92,7 +96,10 @@ namespace SadSeal.MegaMod.QoL.RedAlert
                     {
                         if (animal == null || animal.Dead || animal.playerSettings == null) continue;
 
-                        savedAllowedAreas[animal] = animal.playerSettings.AreaRestrictionInPawnCurrentMap;
+                        if (!savedAllowedAreas.ContainsKey(animal))
+                        {
+                            savedAllowedAreas[animal] = animal.playerSettings.AreaRestrictionInPawnCurrentMap;
+                        }
                         animal.playerSettings.AreaRestrictionInPawnCurrentMap = safeArea;
                     }
                 }
@@ -107,22 +114,7 @@ namespace SadSeal.MegaMod.QoL.RedAlert
             if (!isRedAlertActive) return;
             isRedAlertActive = false;
 
-            foreach (var kvp in savedAllowedAreas)
-            {
-                Pawn pawn = kvp.Key;
-                if (pawn != null && !pawn.Dead && pawn.Spawned && pawn.Map == map && pawn.playerSettings != null)
-                {
-                    if (kvp.Value == null || (map.areaManager?.AllAreas != null && map.areaManager.AllAreas.Contains(kvp.Value)))
-                    {
-                        pawn.playerSettings.AreaRestrictionInPawnCurrentMap = kvp.Value;
-                    }
-                    else
-                    {
-                        pawn.playerSettings.AreaRestrictionInPawnCurrentMap = null;
-                    }
-                }
-            }
-            savedAllowedAreas.Clear();
+            RestoreSavedAreas();
 
             foreach (Pawn pawn in autoDraftedPawns)
             {
@@ -134,6 +126,51 @@ namespace SadSeal.MegaMod.QoL.RedAlert
             autoDraftedPawns.Clear();
 
             Messages.Message("MegaMod_RedAlert_Deactivated".Translate(), MessageTypeDefOf.PositiveEvent, false);
+        }
+
+        // Restores the saved area restrictions. Pawns that are not on this map right now
+        // (caravan, cryptosleep, other map) keep their entry and are restored later by
+        // MapComponentTick, instead of silently keeping the safe-area restriction forever.
+        private void RestoreSavedAreas()
+        {
+            if (savedAllowedAreas.Count == 0) return;
+
+            var pawns = new List<Pawn>(savedAllowedAreas.Keys);
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                Pawn pawn = pawns[i];
+                if (pawn == null) continue;
+
+                if (pawn.Dead || pawn.Destroyed || pawn.playerSettings == null)
+                {
+                    savedAllowedAreas.Remove(pawn);
+                    continue;
+                }
+
+                if (!pawn.Spawned || pawn.Map != map)
+                {
+                    continue;
+                }
+
+                Area savedArea = savedAllowedAreas[pawn];
+                if (savedArea == null || (map.areaManager?.AllAreas != null && map.areaManager.AllAreas.Contains(savedArea)))
+                {
+                    pawn.playerSettings.AreaRestrictionInPawnCurrentMap = savedArea;
+                }
+                else
+                {
+                    pawn.playerSettings.AreaRestrictionInPawnCurrentMap = null;
+                }
+                savedAllowedAreas.Remove(pawn);
+            }
+        }
+
+        public override void MapComponentTick()
+        {
+            base.MapComponentTick();
+            if (isRedAlertActive || savedAllowedAreas.Count == 0) return;
+            if (Find.TickManager == null || Find.TickManager.TicksGame % 250 != 0) return;
+            RestoreSavedAreas();
         }
 
         public override void ExposeData()
