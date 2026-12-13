@@ -94,14 +94,19 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
             }
             if (def.building != null && def.building.isPlaceOverableWall) return true;
             if (def.holdsRoof && def.fillPercent >= 1f && def.passability == Traversability.Impassable) return true;
-            return def == ThingDefOf.Wall || (def.defName != null && def.defName.Contains("Wall"));
+            if (def == ThingDefOf.Wall) return true;
+            // Name fallback only for roof-holding edifices, so wall-mounted fixtures whose
+            // defName merely contains "Wall" are not treated as walls.
+            return def.holdsRoof && def.IsEdifice() && def.defName != null && def.defName.Contains("Wall");
         }
 
         public static bool IsDoor(ThingDef def)
         {
             if (def == null || def.IsFrame || def.IsBlueprint) return false;
             if (typeof(Building_Door).IsAssignableFrom(def.thingClass)) return true;
-            return def == ThingDefOf.Door || (def.defName != null && def.defName.Contains("Door"));
+            if (def == ThingDefOf.Door) return true;
+            // Name fallback only for edifices, so non-door buildings with "Door" in their defName are excluded.
+            return def.IsEdifice() && def.defName != null && def.defName.Contains("Door");
         }
 
         public static bool IsPlayerDeconstructible(Thing t)
@@ -178,8 +183,11 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
                 return;
             }
 
-            BuildableDef builtNew = GenConstruct.BuiltDefOf(newEntDef as ThingDef) ?? newEntDef;
-            BuildableDef builtOld = GenConstruct.BuiltDefOf(oldEntDef as ThingDef) ?? oldEntDef;
+            BuildableDef builtNew = GenConstruct.BuiltDefOf(newThingDef) ?? newEntDef;
+            ThingDef oldThingDef = oldEntDef as ThingDef;
+            BuildableDef builtOld = oldThingDef != null
+                ? (GenConstruct.BuiltDefOf(oldThingDef) ?? oldEntDef)
+                : oldEntDef;
 
             if (Patch_ReplaceStuff.CanReplaceDefs(builtNew, builtOld))
             {
@@ -253,7 +261,8 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
             HashSet<Building> destroyed = new HashSet<Building>();
             foreach (IntVec3 pos in __instance.OccupiedRect().Cells)
             {
-                List<Thing> things = map.thingGrid.ThingsListAt(pos);
+                // Copy the grid list: Destroy() below mutates it while we iterate.
+                List<Thing> things = new List<Thing>(map.thingGrid.ThingsListAt(pos));
                 for (int i = things.Count - 1; i >= 0; i--)
                 {
                     if (things[i] is Building b && b != __instance && !(b is Frame) && !b.Destroyed)
