@@ -1,13 +1,15 @@
 using System;
 using HarmonyLib;
 using RimWorld;
+using UnityEngine;
 
 namespace SadSeal.MegaMod.Medical.Mood
 {
     [HarmonyPatch(typeof(Thought_Memory), nameof(Thought_Memory.MoodOffset))]
     public static class Patch_OrganHarvestMood
     {
-        public static void Postfix(Thought_Memory __instance, ref float __result)
+        // MoodOffset returns an int in vanilla. Harmony 3.0 checks __result's type, so this must be int.
+        public static void Postfix(Thought_Memory __instance, ref int __result)
         {
             if (MedicalModule.Instance?.IsEnabled != true) return;
             if (__result >= 0f) return; // Only soften negative mood penalties
@@ -25,8 +27,8 @@ namespace SadSeal.MegaMod.Medical.Mood
                 name.IndexOf("MyOrganHarvested", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 __result = settings.HarvestMoodPenaltyMultiplier <= 0f
-                    ? 0f
-                    : __result * settings.HarvestMoodPenaltyMultiplier;
+                    ? 0
+                    : Mathf.RoundToInt(__result * settings.HarvestMoodPenaltyMultiplier);
             }
         }
     }

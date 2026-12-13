@@ -42,7 +42,7 @@ namespace SadSeal.MegaMod.Durability.Patches
             if (__instance?.def == null || !__instance.def.useHitPoints || __instance.Destroyed) return;
             if (!__instance.def.IsWeapon && !__instance.def.IsApparel) return;
 
-            if (__instance.HitPoints <= 0)
+            if (__instance.HitPoints <= 0 && DurabilityApplier.IsProtected(__instance))
             {
                 __instance.HitPoints = __instance.MaxHitPoints;
                 return;

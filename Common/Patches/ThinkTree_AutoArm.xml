@@ -3,7 +3,7 @@
   <Operation Class="PatchOperationConditional">
     <xpath>Defs/ThinkTreeDef[defName="Humanlike" or defName="MainColonistBehaviorCore"]//li[@Class="SadSeal.MegaMod.AutoArm.JobGiver_AutoEquipBetterWeapon"]</xpath>
     <nomatch Class="PatchOperationInsert">
-      <xpath>Defs/ThinkTreeDef[defName="Humanlike" or defName="MainColonistBehaviorCore"]//li[subNodes/li[@Class="JobGiver_OptimizeApparel"]]</xpath>
+      <xpath>Defs/ThinkTreeDef[defName="Humanlike" or defName="MainColonistBehaviorCore"]//li[subNodes/li[@Class="JobGiver_OptimizeApparel"]]/subNodes</xpath>
       <order>Append</order>
       <value>
         <li Class="SadSeal.MegaMod.AutoArm.JobGiver_AutoEquipBetterWeapon">
