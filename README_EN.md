@@ -1,4 +1,4 @@
-# 🦭 SadSeal's Mega Mod (13-in-1 Modular Expansion Suite)
+# 🦭 SadSeal's Mega Mod (14-in-1 Modular Expansion Suite)
 
 > 🇹🇷 **[Türkçe README için buraya tıklayın](README.md)**
 
@@ -15,14 +15,14 @@
 </p>
 
 <p align="center">
-  <b>An all-in-one in-game management suite combining 13 independent core modules and a dynamic Module Manager to revolutionize your RimWorld experience under a single optimized package.</b>
+  <b>An all-in-one in-game management suite combining 14 independent core modules and a dynamic Module Manager to revolutionize your RimWorld experience under a single optimized package.</b>
 </p>
 
 ---
 
 ## ⚙️ Module Manager
 
-SadSeal's Mega Mod allows you to manage all 13 modules completely independently:
+SadSeal's Mega Mod allows you to manage all 14 modules completely independently:
 
 * **Individual Toggle Control:** Enable or disable any module with a single click.
 * **Dynamic Harmony Filtering:** When the game launches, only Harmony patch classes for active modules are loaded into memory; disabled modules skip their Harmony hooks, and their defs, WorkGivers, and components are disabled by runtime guards.
@@ -32,7 +32,7 @@ SadSeal's Mega Mod allows you to manage all 13 modules completely independently:
 
 ---
 
-## 🌟 13 Integrated Core Modules
+## 🌟 14 Integrated Core Modules
 
 ### 1. 🏹 Lethal & Accurate Combat (Ranged & Melee Parity)
 * **Smooth Ballistic Accuracy:** Eliminates vanilla's arbitrary distance roll penalties, making skilled marksmen lethal at realistic engagement ranges.
@@ -90,8 +90,8 @@ SadSeal's Mega Mod allows you to manage all 13 modules completely independently:
 
 ---
 
-### 7. 🛡️ Zero-Tick Weapon & Apparel Durability
-* **Zero-Tick Engine Architecture:** Operates directly at the engine level (`ThingDef.useHitPoints = false`) without periodic tick overhead for maximum TPS.
+### 7. 🛡️ Weapon & Apparel Durability
+* **Patch-Based Protection:** Protected weapons and apparel keep full condition by patching the damage and deterioration paths (`Thing.TakeDamage`, `SteadyEnvironmentEffects.FinalDeteriorationRate`). No per-tick work is added.
 * **Prevent Gear Wear:** Weapons and armor never degrade in combat or from regular usage.
 * **Weather & Environmental Protection:** Items left outdoors, in rain, or in snow never rot or deteriorate.
 * **Mood Penalty Removal:** Colonists never suffer negative mood debuffs from wearing tattered or frayed apparel.

@@ -27,7 +27,7 @@ Modül Yöneticisi: 14 modülü tek tek açıp kapatabilme imkanı. Seçili olma
 4. Gene Synthesizer: Gene Assembler üzerinde Nötroamin ile istenen tüm vanilla ve modlu genleri Genepack olarak sentezleme.
 5. Smart Haul (Pick Up And Haul): Çoklu eşya toplama, tek iş akışında toplu depolama, stok kümeleme ve askere alma koruması.
 6. Work &amp; Schedule Manager: Kolonistlerin yetenek, tutku, sağlık ve rollerine göre dinamik önceliklendirme ve akıllı gündüz/gece uyku optimizasyonu.
-7. Zero-Tick Durability: Silah ve kıyafet dayanıklılık mekaniğini motor düzeyinde sıfır TPS yüküyle kaldırma, çürüme/aşınma engelleme ve tainted iptali.
+7. Durability: Silah ve kıyafet dayanıklılık mekaniğini hasar ve bozulma yollarını yamalayarak kaldırma, çürüme/aşınma engelleme ve tainted iptali.
 8. QoL Suite: Kapıların eşyalarla tıkanmasını önleme, zemin pisliklerinin zamanla yok olması, ağaçların yaşlılıktan ölmemesi, zemin öncesi duvar düzeltme önceliği, ölüm asitleştirici iptali ve akıncı strateji kontrolleri.
 9. Medical &amp; Autopsy Suite: Taze kadavralardan organ ve protez çıkarma (Kadavra Otopsisi araştırması ve özel çelik ameliyat masası ile), sahada doğrudan çantadan tedavi ve akıllı ilaç seçimi.
 10. Allow Tool &amp; Utility Commands: Sis korumalı harita çapında yasak kaldırma (Unforbid All), acil taşıma (Haul Urgently), benzerini seç ve can çekişen düşmanları tek vuruşta infaz etme.

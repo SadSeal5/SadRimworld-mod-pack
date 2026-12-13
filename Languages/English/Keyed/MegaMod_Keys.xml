@@ -673,4 +673,6 @@
   <MegaMod_Incubation_NoTraitChosen>No trait</MegaMod_Incubation_NoTraitChosen>
   <MegaMod_Incubation_NoPassionChosen>None</MegaMod_Incubation_NoPassionChosen>
   <MegaMod_Incubation_ResetDefaults>Reset to Defaults</MegaMod_Incubation_ResetDefaults>
+  <SadHaul_ReportHaulingUnknown>Hauling</SadHaul_ReportHaulingUnknown>
+  <SadHaul_ReportHaulingTo>Hauling {THING} to {DESTINATION}</SadHaul_ReportHaulingTo>
 </LanguageData>

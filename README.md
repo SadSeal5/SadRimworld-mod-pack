@@ -1,4 +1,4 @@
-# 🦭 SadSeal's Mega Mod (13-in-1 Modular Expansion Suite)
+# 🦭 SadSeal's Mega Mod (14-in-1 Modular Expansion Suite)
 
 > 🇬🇧 **[Click here for the English README](README_EN.md)**
 
@@ -15,14 +15,14 @@
 </p>
 
 <p align="center">
-  <b>RimWorld deneyiminizi tepeden tırnağa geliştiren 13 bağımsız ana modülü ve dinamik Modül Yöneticisini tek bir optimize edilmiş süite altında birleştiren hepsi bir arada oyun içi yönetim paketi.</b>
+  <b>RimWorld deneyiminizi tepeden tırnağa geliştiren 14 bağımsız ana modülü ve dinamik Modül Yöneticisini tek bir optimize edilmiş süite altında birleştiren hepsi bir arada oyun içi yönetim paketi.</b>
 </p>
 
 ---
 
 ## ⚙️ Modül Yöneticisi (Module Manager)
 
-SadSeal's Mega Mod, mod paketindeki 13 modülü tamamen bağımsız olarak yönetmenize olanak tanır:
+SadSeal's Mega Mod, mod paketindeki 14 modülü tamamen bağımsız olarak yönetmenize olanak tanır:
 
 * **Bireysel Açma/Kapama:** Dilediğiniz modülü tek tıkla devre dışı bırakabilir veya etkinleştirebilirsiniz.
 * **Dinamik Harmony Filtreleme:** Oyun başlatılırken yalnızca etkin modüllerin Harmony yama sınıfları belleğe yüklenir; kapalı modüllerin Harmony kancaları atlanır ve ilgili def'ler, WorkGiver'lar ve bileşenler çalışma zamanı korumalarıyla devre dışı bırakılır.
@@ -90,8 +90,8 @@ SadSeal's Mega Mod, mod paketindeki 13 modülü tamamen bağımsız olarak yöne
 
 ---
 
-### 7. 🛡️ Sıfır-Tick Silah ve Kıyafet Dayanıklılık Kaldırıcı (Zero-Tick Durability)
-* **Sıfır-Tick Motor Mimarisi:** Periyodik tick veya döngüsel kod çalıştırmaksızın doğrudan RimWorld motor düzeyinde `ThingDef.useHitPoints = false` bayrağını yönetir. %100 TPS dostudur.
+### 7. 🛡️ Silah ve Kıyafet Dayanıklılık Kaldırıcı
+* **Yama Tabanlı Koruma:** Korunan silah ve kıyafetler, hasar ve bozulma yollarını yamalayarak (`Thing.TakeDamage`, `SteadyEnvironmentEffects.FinalDeteriorationRate`) tam kondisyonda tutulur. Tick başına ek iş eklenmez.
 * **Silah ve Teçhizat Aşınmasını Önleme:** Tüm menzilli ve yakın dövüş silahları çatışmada asla hasar almaz ve aşınmaz.
 * **Kıyafet ve Zırh Bozulmasını Engelleme:** Giysiler dış ortam koşullarında (yağmur, kar, su), çatışmada veya zamanla hasar almaz.
 * **Ruh Hali Koruması:** Kolonistler aşınmış veya parçalanmış giysi nedeniyle negatif ruh hali cezası almaz.
@@ -164,7 +164,7 @@ Oyun içinde **Seçenekler ➔ Mod Ayarları ➔ SadSeal's Mega Mod** menüsüne
 
 | Sekme | Açıklama |
 |---|---|
-| `[⚙️ Modüller]` | 13 modülü tek tek açıp kapatma ve toplu eylem kontrolleri (Yeniden başlatma gerektirir) |
+| `[⚙️ Modüller]` | 14 modülü tek tek açıp kapatma ve toplu eylem kontrolleri (Yeniden başlatma gerektirir) |
 | `[🏹 Menzilli Çatışma]` | Balistik modeller, hasar, zırh delme ve mermi hız ayarları |
 | `[🎓 Yetenek Çarpanı]` | Genel ve tekil XP katsayıları, erime ve yumuşak tavan denetimi |
 | `[🛠️ Tarif Düzenleyici]` | Oyun içi canlı tarif editörü, malzeme seçici ve XML dışa aktarıcı |

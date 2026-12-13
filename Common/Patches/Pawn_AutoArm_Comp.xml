@@ -1,12 +1,27 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <Patch>
+  <!-- Add the AutoArm comp to BasePawn unless it is already there.
+       Creates the comps list first when BasePawn has none. -->
   <Operation Class="PatchOperationConditional">
     <xpath>Defs/ThingDef[@Name="BasePawn"]/comps/li[@Class="SadSeal.MegaMod.AutoArm.CompProperties_AutoArm"]</xpath>
-    <nomatch Class="PatchOperationAdd">
-      <xpath>Defs/ThingDef[@Name="BasePawn"]/comps</xpath>
-      <value>
-        <li Class="SadSeal.MegaMod.AutoArm.CompProperties_AutoArm" />
-      </value>
+    <nomatch Class="PatchOperationSequence">
+      <operations>
+        <li Class="PatchOperationConditional">
+          <xpath>Defs/ThingDef[@Name="BasePawn"]/comps</xpath>
+          <nomatch Class="PatchOperationAdd">
+            <xpath>Defs/ThingDef[@Name="BasePawn"]</xpath>
+            <value>
+              <comps />
+            </value>
+          </nomatch>
+        </li>
+        <li Class="PatchOperationAdd">
+          <xpath>Defs/ThingDef[@Name="BasePawn"]/comps</xpath>
+          <value>
+            <li Class="SadSeal.MegaMod.AutoArm.CompProperties_AutoArm" />
+          </value>
+        </li>
+      </operations>
     </nomatch>
   </Operation>
 </Patch>

@@ -25,7 +25,7 @@ namespace SadSeal.MegaMod.Hauling.Jobs
                 hauledCargo.RemoveAll(t => t == null || t.Destroyed);
             }
 
-            Scribe_Collections.Look(ref haulCandidates, "haulCandidates", LookMode.Reference);
+            // haulCandidates is per-pickup scratch data and is not saved.
             Scribe_Collections.Look(ref hauledCargo, "hauledCargo", LookMode.Reference);
             Scribe_Values.Look(ref unloadRedirectCount, "unloadRedirectCount", 0);
 
@@ -70,7 +70,7 @@ namespace SadSeal.MegaMod.Hauling.Jobs
 
             if (primary == null)
             {
-                return "ReportHaulingUnknown".Translate();
+                return "SadHaul_ReportHaulingUnknown".Translate();
             }
 
             string destLabel = null;
@@ -85,7 +85,7 @@ namespace SadSeal.MegaMod.Hauling.Jobs
 
             if (!string.IsNullOrEmpty(destLabel))
             {
-                return "ReportHaulingTo".Translate(primary.Named("THING"), destLabel.Named("DESTINATION"));
+                return "SadHaul_ReportHaulingTo".Translate(primary.Named("THING"), destLabel.Named("DESTINATION"));
             }
 
             return "ReportHauling".Translate(primary.Label, primary);
