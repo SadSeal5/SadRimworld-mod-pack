@@ -1,3 +1,4 @@
+using SadSeal.Common;
 using HarmonyLib;
 using RimWorld;
 using Verse;
@@ -8,6 +9,9 @@ namespace SadSeal.MegaMod.Medical.FieldMedicine
     [HarmonyPatch(typeof(WorkGiver_Tend), "GoodLayingStatusForTend")]
     public static class Patch_WorkGiver_Tend
     {
+        [HarmonyPrepare]
+        public static bool Prepare() => PatchTargets.HasMethod(typeof(WorkGiver_Tend), "GoodLayingStatusForTend");
+
         public static void Postfix(Pawn patient, Pawn doctor, ref bool __result)
         {
             if (MedicalModule.Instance?.IsEnabled != true) return;

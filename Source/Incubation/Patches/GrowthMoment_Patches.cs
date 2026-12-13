@@ -27,7 +27,7 @@ public static class ChoiceLetter_GrowthMoment_CanDismissWithRightClick_Patch
 public static class ChoiceLetter_GrowthMoment_GetMouseoverText_Patch
 {
 	[HarmonyPrepare]
-	public static bool Prepare() => ModsConfig.BiotechActive;
+	public static bool Prepare() => ModsConfig.BiotechActive && PatchTargets.HasMethod(typeof(ChoiceLetter_GrowthMoment), "GetMouseoverText");
 
 	[HarmonyPostfix]
 	public static void Postfix(ChoiceLetter_GrowthMoment __instance, ref string __result)

@@ -1,3 +1,4 @@
+using SadSeal.Common;
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
@@ -245,6 +246,9 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
     [HarmonyPatch(typeof(JobDriver_Mine), "TryMakePreToilReservations")]
     public static class Patch_JobDriver_Mine_RoofSafety
     {
+        [HarmonyPrepare]
+        public static bool Prepare() => PatchTargets.HasMethod(typeof(JobDriver_Mine), "TryMakePreToilReservations");
+
         public static bool Prefix(JobDriver_Mine __instance, bool errorOnFailed, ref bool __result)
         {
             if (QoLModule.Instance?.IsEnabled != true) return true;
@@ -265,6 +269,9 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
     [HarmonyPatch(typeof(JobDriver_RemoveBuilding), "TryMakePreToilReservations")]
     public static class Patch_JobDriver_Deconstruct_RoofSafety
     {
+        [HarmonyPrepare]
+        public static bool Prepare() => PatchTargets.HasMethod(typeof(JobDriver_RemoveBuilding), "TryMakePreToilReservations");
+
         public static bool Prefix(JobDriver_RemoveBuilding __instance, bool errorOnFailed, ref bool __result)
         {
             if (QoLModule.Instance?.IsEnabled != true) return true;
@@ -286,6 +293,9 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
     [HarmonyPatch(typeof(JobDriver_Mine), "MakeNewToils")]
     public static class Patch_JobDriver_Mine_Toils_RoofSafety
     {
+        [HarmonyPrepare]
+        public static bool Prepare() => PatchTargets.HasMethod(typeof(JobDriver_Mine), "MakeNewToils");
+
         public static IEnumerable<Toil> Postfix(IEnumerable<Toil> toils, JobDriver_Mine __instance)
         {
             foreach (Toil toil in toils)
@@ -315,6 +325,9 @@ namespace SadSeal.MegaMod.QoL.Patches.Safety
     [HarmonyPatch(typeof(JobDriver_RemoveBuilding), "MakeNewToils")]
     public static class Patch_JobDriver_Deconstruct_Toils_RoofSafety
     {
+        [HarmonyPrepare]
+        public static bool Prepare() => PatchTargets.HasMethod(typeof(JobDriver_RemoveBuilding), "MakeNewToils");
+
         public static IEnumerable<Toil> Postfix(IEnumerable<Toil> toils, JobDriver_RemoveBuilding __instance)
         {
             bool shouldGuard = __instance is JobDriver_Deconstruct || __instance is JobDriver_Uninstall;

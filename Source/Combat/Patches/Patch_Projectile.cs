@@ -1,3 +1,4 @@
+using SadSeal.Common;
 using System;
 using System.Globalization;
 using System.Text;
@@ -232,6 +233,9 @@ namespace SadSeal.MegaMod.Combat.Patches
     [HarmonyPatch(typeof(Projectile), "StartingTicksToImpact", MethodType.Getter)]
     public static class Patch_Projectile_StartingTicksToImpact
     {
+        [HarmonyPrepare]
+        public static bool Prepare() => PatchTargets.HasPropertyGetter(typeof(Projectile), "StartingTicksToImpact");
+
         [HarmonyPrefix]
         public static void Prefix()
         {

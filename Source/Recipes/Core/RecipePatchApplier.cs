@@ -1,4 +1,5 @@
 using System;
+using SadSeal.Common;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
@@ -113,7 +114,13 @@ namespace SadSeal.MegaMod.Recipes
                 recipe.workAmount = workSnap.WorkAmount;
             }
 
-            if (tweak.hasCustomIngredients && tweak.customIngredients != null)
+            if (tweak.hasCustomIngredients && tweak.customIngredients != null && !HasResolvableIngredient(tweak.customIngredients))
+            {
+                // Nothing in the saved list exists any more (for example a removed mod). Keep the current
+                // ingredients rather than replacing them with an empty list, which would make the recipe free.
+                SadLog.Warning("Recipes", $"Custom ingredients for '{recipe.defName}' do not match any loaded item; keeping its current ingredients.");
+            }
+            else if (tweak.hasCustomIngredients && tweak.customIngredients != null)
             {
                 recipe.ingredients = new List<IngredientCount>();
                 recipe.fixedIngredientFilter?.SetDisallowAll();
@@ -164,6 +171,32 @@ namespace SadSeal.MegaMod.Recipes
             {
                 RestoreRecipeLinks(recipe);
             }
+        }
+
+        private static bool HasResolvableIngredient(List<SavedIngredient> list)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                var s = list[i];
+                if (s == null) continue;
+
+                if (s.isFilter && s.filterDefNames != null && s.filterDefNames.Count > 0)
+                {
+                    for (int d = 0; d < s.filterDefNames.Count; d++)
+                    {
+                        string name = s.filterDefNames[d];
+                        if (!string.IsNullOrEmpty(name) && DefDatabase<ThingDef>.GetNamed(name, false) != null)
+                        {
+                            return true;
+                        }
+                    }
+                }
+                else if (!string.IsNullOrEmpty(s.thingDefName) && DefDatabase<ThingDef>.GetNamed(s.thingDefName, false) != null)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static void InvalidateRecipeUsersCache(List<ThingDef> users)

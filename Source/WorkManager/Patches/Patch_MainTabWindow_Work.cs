@@ -1,3 +1,4 @@
+using SadSeal.Common;
 using HarmonyLib;
 using RimWorld;
 using SadSeal.MegaMod.WorkManager.UI;
@@ -9,6 +10,9 @@ namespace SadSeal.MegaMod.WorkManager.Patches
     [HarmonyPatch(typeof(MainTabWindow_Work), "DoWindowContents")]
     public static class Patch_MainTabWindow_Work
     {
+        [HarmonyPrepare]
+        public static bool Prepare() => PatchTargets.HasMethod(typeof(MainTabWindow_Work), "DoWindowContents");
+
         public static void Postfix(Rect rect)
         {
             if (WorkManagerModule.Instance?.IsEnabled != true) return;

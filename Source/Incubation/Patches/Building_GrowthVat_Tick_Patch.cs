@@ -14,7 +14,7 @@ namespace SadSeal.MegaMod.Incubation.Patches
         private const int EmbryoGestationTotalTicks = 540000;
 
         [HarmonyPrepare]
-        public static bool Prepare() => ModsConfig.BiotechActive;
+        public static bool Prepare() => ModsConfig.BiotechActive && PatchTargets.HasMethod(typeof(Building_GrowthVat), "Tick");
 
         private static readonly AccessTools.FieldRef<Building_Enterable, int> StartTickRef =
             AccessTools.FieldRefAccess<Building_Enterable, int>("startTick");
