@@ -11,7 +11,9 @@ namespace SadSeal.MegaMod.Durability.Patches
             if (DurabilityModule.Instance?.IsEnabled != true) return;
             if (__instance?.def == null || !__instance.def.useHitPoints || __instance.Destroyed) return;
 
-            if ((__instance.def.IsWeapon || __instance.def.IsApparel) && __instance.HitPoints <= 0)
+            // Only repair items this module protects. Broken gear stays broken when the toggle is off.
+            if ((__instance.def.IsWeapon || __instance.def.IsApparel) && __instance.HitPoints <= 0 &&
+                DurabilityApplier.IsProtected(__instance))
             {
                 __instance.HitPoints = __instance.MaxHitPoints;
                 return;

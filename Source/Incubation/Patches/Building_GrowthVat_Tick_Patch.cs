@@ -22,6 +22,8 @@ namespace SadSeal.MegaMod.Incubation.Patches
         private static readonly MethodInfo FinishMethod =
             AccessTools.Method(typeof(Building_GrowthVat), "Finish");
 
+        private static bool finishMissingReported;
+
         private static readonly Dictionary<int, float> embryoAccumulators = new Dictionary<int, float>();
         private static readonly Dictionary<int, float> enteredAges = new Dictionary<int, float>();
         private static readonly Dictionary<int, int> embryoOverflowTicks = new Dictionary<int, int>();
@@ -141,9 +143,19 @@ namespace SadSeal.MegaMod.Incubation.Patches
                 {
                     embryoOverflowTicks.Remove(id);
                     embryoAccumulators.Remove(id);
+                    if (FinishMethod == null)
+                    {
+                        // Without Finish the embryo cannot end early. Report it once instead of failing silently.
+                        if (!finishMissingReported)
+                        {
+                            finishMissingReported = true;
+                            Log.Error("[SadSeal.Incubation] Building_GrowthVat.Finish not found; embryo gestation cannot be completed early on this game version.");
+                        }
+                        return;
+                    }
                     try
                     {
-                        FinishMethod?.Invoke(__instance, null);
+                        FinishMethod.Invoke(__instance, null);
                     }
                     catch (Exception ex)
                     {

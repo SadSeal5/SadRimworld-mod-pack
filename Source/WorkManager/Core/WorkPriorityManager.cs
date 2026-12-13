@@ -60,17 +60,71 @@ namespace SadSeal.MegaMod.WorkManager.Core
         {
         }
 
+        // Original work priorities, captured before automation first writes them. Used to restore
+        // the player's values when the module is turned off or a pawn leaves automation.
+        private static readonly Dictionary<Pawn, Dictionary<WorkTypeDef, int>> originalPriorities = new Dictionary<Pawn, Dictionary<WorkTypeDef, int>>();
+
         public static void ClearCache()
         {
             capablePawns.Clear();
             candidateScores.Clear();
+            originalPriorities.Clear();
+        }
+
+        private static void SetPriorityTracked(Pawn pawn, WorkTypeDef workType, int priority)
+        {
+            if (pawn?.workSettings == null || workType == null) return;
+
+            if (!originalPriorities.TryGetValue(pawn, out var saved))
+            {
+                saved = new Dictionary<WorkTypeDef, int>();
+                originalPriorities[pawn] = saved;
+            }
+            if (!saved.ContainsKey(workType))
+            {
+                saved[workType] = pawn.workSettings.GetPriority(workType);
+            }
+
+            pawn.workSettings.SetPriority(workType, priority);
+        }
+
+        private static void RestorePawnPriorities(Pawn pawn)
+        {
+            if (!originalPriorities.TryGetValue(pawn, out var saved))
+            {
+                return;
+            }
+
+            if (pawn.workSettings != null)
+            {
+                foreach (var pair in saved)
+                {
+                    pawn.workSettings.SetPriority(pair.Key, pair.Value);
+                }
+            }
+            originalPriorities.Remove(pawn);
+        }
+
+        private static void RestoreAllTracked()
+        {
+            if (originalPriorities.Count == 0) return;
+
+            foreach (var pawn in new List<Pawn>(originalPriorities.Keys))
+            {
+                RestorePawnPriorities(pawn);
+            }
         }
 
         public override void MapComponentTick()
         {
             base.MapComponentTick();
 
-            if (WorkManagerModule.Instance?.IsEnabled != true) return;
+            if (WorkManagerModule.Instance?.IsEnabled != true)
+            {
+                // Module turned off in this session: give the player back the priorities automation overwrote.
+                RestoreAllTracked();
+                return;
+            }
 
             if (Find.TickManager.CurTimeSpeed == TimeSpeed.Paused)
             {
@@ -125,6 +179,23 @@ namespace SadSeal.MegaMod.WorkManager.Core
                 if (comp != null && !comp.IsPawnPriorityEnabled(pawn)) continue;
 
                 capablePawns.Add(pawn);
+            }
+
+            // Pawns that left automation (opted out, died, changed faction) get their original priorities back.
+            foreach (var tracked in new List<Pawn>(originalPriorities.Keys))
+            {
+                if (tracked.Destroyed || tracked.Dead)
+                {
+                    originalPriorities.Remove(tracked);
+                    continue;
+                }
+
+                bool optedOut = comp != null && !comp.IsPawnPriorityEnabled(tracked);
+                bool lostColonist = tracked.Faction != Faction.OfPlayer;
+                if ((optedOut || lostColonist) && tracked.MapHeld == map)
+                {
+                    RestorePawnPriorities(tracked);
+                }
             }
 
             if (capablePawns.Count == 0) return;
@@ -183,7 +254,7 @@ namespace SadSeal.MegaMod.WorkManager.Core
                             int cur = pawn.workSettings.GetPriority(HaulingDef);
                             if (cur == 0 || cur > 2)
                             {
-                                pawn.workSettings.SetPriority(HaulingDef, 2);
+                                SetPriorityTracked(pawn, HaulingDef, 2);
                             }
                         }
 
@@ -192,7 +263,7 @@ namespace SadSeal.MegaMod.WorkManager.Core
                             int cur = pawn.workSettings.GetPriority(CleaningDef);
                             if (cur == 0 || cur > 3)
                             {
-                                pawn.workSettings.SetPriority(CleaningDef, 3);
+                                SetPriorityTracked(pawn, CleaningDef, 3);
                             }
                         }
                     }
@@ -209,11 +280,11 @@ namespace SadSeal.MegaMod.WorkManager.Core
                 var pawn = capablePawns[i];
                 if (!pawn.WorkTypeIsDisabled(workType))
                 {
-                    pawn.workSettings.SetPriority(workType, 1);
+                    SetPriorityTracked(pawn, workType, 1);
                 }
                 else
                 {
-                    pawn.workSettings.SetPriority(workType, 0);
+                    SetPriorityTracked(pawn, workType, 0);
                 }
             }
         }
@@ -233,7 +304,7 @@ namespace SadSeal.MegaMod.WorkManager.Core
                 }
                 else
                 {
-                    pawn.workSettings.SetPriority(workType, 0);
+                    SetPriorityTracked(pawn, workType, 0);
                 }
             }
 
@@ -246,17 +317,17 @@ namespace SadSeal.MegaMod.WorkManager.Core
                 if (entry.Score > 0f && assigned < targetCount)
                 {
                     int prio = (assigned == 0) ? primaryPriority : Math.Min(primaryPriority + 1, 3);
-                    entry.Pawn.workSettings.SetPriority(workType, prio);
+                    SetPriorityTracked(entry.Pawn, workType, prio);
                     assigned++;
                 }
                 else if (entry.Score >= 40f && assigned < targetCount + 2)
                 {
-                    entry.Pawn.workSettings.SetPriority(workType, 3);
+                    SetPriorityTracked(entry.Pawn, workType, 3);
                     assigned++;
                 }
                 else
                 {
-                    entry.Pawn.workSettings.SetPriority(workType, 0);
+                    SetPriorityTracked(entry.Pawn, workType, 0);
                 }
             }
 
@@ -265,7 +336,7 @@ namespace SadSeal.MegaMod.WorkManager.Core
                 int fallbackCount = Math.Min(targetCount, candidateScores.Count);
                 for (int i = 0; i < fallbackCount; i++)
                 {
-                    candidateScores[i].Pawn.workSettings.SetPriority(workType, 3);
+                    SetPriorityTracked(candidateScores[i].Pawn, workType, 3);
                 }
             }
         }
@@ -283,7 +354,7 @@ namespace SadSeal.MegaMod.WorkManager.Core
                 }
                 else
                 {
-                    pawn.workSettings.SetPriority(workType, 0);
+                    SetPriorityTracked(pawn, workType, 0);
                 }
             }
 
@@ -308,7 +379,7 @@ namespace SadSeal.MegaMod.WorkManager.Core
             {
                 for (int i = 0; i < candidateScores.Count; i++)
                 {
-                    candidateScores[i].Pawn.workSettings.SetPriority(workType, 4);
+                    SetPriorityTracked(candidateScores[i].Pawn, workType, 4);
                 }
                 return;
             }
@@ -321,23 +392,23 @@ namespace SadSeal.MegaMod.WorkManager.Core
                 var entry = candidateScores[i];
                 if (entry.Score <= 0f)
                 {
-                    entry.Pawn.workSettings.SetPriority(workType, 0);
+                    SetPriorityTracked(entry.Pawn, workType, 0);
                 }
                 else if (i < topTierCount)
                 {
-                    entry.Pawn.workSettings.SetPriority(workType, 2);
+                    SetPriorityTracked(entry.Pawn, workType, 2);
                 }
                 else if (i < midTierCount || entry.Score >= 40f)
                 {
-                    entry.Pawn.workSettings.SetPriority(workType, 3);
+                    SetPriorityTracked(entry.Pawn, workType, 3);
                 }
                 else if (workType.relevantSkills != null && workType.relevantSkills.Count > 0 && entry.Score < 25f)
                 {
-                    entry.Pawn.workSettings.SetPriority(workType, 0);
+                    SetPriorityTracked(entry.Pawn, workType, 0);
                 }
                 else
                 {
-                    entry.Pawn.workSettings.SetPriority(workType, 4);
+                    SetPriorityTracked(entry.Pawn, workType, 4);
                 }
             }
         }
