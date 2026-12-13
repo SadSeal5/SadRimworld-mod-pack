@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -63,10 +64,23 @@ namespace SadSeal.MegaMod.Recipes.UI
                         {
                             for (int i = 0; i < settings.tweaks.Count; i++)
                             {
-                                var r = DefDatabase<RecipeDef>.GetNamed(settings.tweaks[i].recipeDefName, false);
+                                string defName = settings.tweaks[i].recipeDefName;
+                                if (CustomRecipeManager.IsCustomRecipe(defName)) continue;
+                                var r = DefDatabase<RecipeDef>.GetNamed(defName, false);
                                 if (r != null) RecipePatchApplier.ResetToVanilla(r);
                             }
                             settings.tweaks.Clear();
+
+                            // Custom recipes that were disabled by a tweak come back now, not on restart.
+                            if (settings.customRecipes != null)
+                            {
+                                var customs = new List<CustomRecipeData>(settings.customRecipes);
+                                for (int i = 0; i < customs.Count; i++)
+                                {
+                                    CustomRecipeManager.BuildAndRegister(customs[i], false, false);
+                                }
+                            }
+
                             settings.Write();
                             if (RecipeCache.IsBuilt) RecipeCache.Rebuild();
                             Messages.Message("MegaMod_ResetAllSuccess".Translate(), MessageTypeDefOf.PositiveEvent, false);
