@@ -673,4 +673,6 @@
   <MegaMod_Incubation_NoTraitChosen>Özellik yok</MegaMod_Incubation_NoTraitChosen>
   <MegaMod_Incubation_NoPassionChosen>Yok</MegaMod_Incubation_NoPassionChosen>
   <MegaMod_Incubation_ResetDefaults>Varsayılanlara Sıfırla</MegaMod_Incubation_ResetDefaults>
+  <SadHaul_ReportHaulingUnknown>Taşıyor</SadHaul_ReportHaulingUnknown>
+  <SadHaul_ReportHaulingTo>{THING} eşyasını {DESTINATION} konumuna taşıyor</SadHaul_ReportHaulingTo>
 </LanguageData>
