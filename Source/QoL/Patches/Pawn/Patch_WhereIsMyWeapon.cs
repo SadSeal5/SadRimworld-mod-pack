@@ -1,3 +1,4 @@
+using SadSeal.Common;
 using System.Collections.Generic;
 using HarmonyLib;
 using RimWorld;
@@ -145,6 +146,9 @@ namespace SadSeal.MegaMod.QoL.Patches.Pawn
         [HarmonyPatch(typeof(Pawn_HealthTracker), "MakeDowned")]
         public static class Patch_MakeDowned
         {
+            [HarmonyPrepare]
+            public static bool Prepare() => PatchTargets.HasMethod(typeof(Pawn_HealthTracker), "MakeDowned");
+
             public static void Prefix(Pawn_HealthTracker __instance)
             {
                 if (QoLModule.Instance?.IsEnabled != true) return;
@@ -165,6 +169,9 @@ namespace SadSeal.MegaMod.QoL.Patches.Pawn
         [HarmonyPatch(typeof(Pawn_HealthTracker), "MakeUndowned")]
         public static class Patch_MakeUndowned
         {
+            [HarmonyPrepare]
+            public static bool Prepare() => PatchTargets.HasMethod(typeof(Pawn_HealthTracker), "MakeUndowned");
+
             public static void Postfix(Pawn_HealthTracker __instance)
             {
                 if (QoLModule.Instance?.IsEnabled != true) return;

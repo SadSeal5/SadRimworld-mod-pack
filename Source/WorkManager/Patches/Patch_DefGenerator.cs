@@ -1,3 +1,4 @@
+using SadSeal.Common;
 using System;
 using HarmonyLib;
 using RimWorld;
@@ -9,6 +10,9 @@ namespace SadSeal.MegaMod.WorkManager.Patches
     [HarmonyBefore("fluffy.worktab")]
     public static class Patch_DefGenerator
     {
+        [HarmonyPrepare]
+        public static bool Prepare() => PatchTargets.HasMethod(typeof(DefGenerator), "GenerateImpliedDefs_PreResolve");
+
         public static void Postfix()
         {
             var autoPriorities = DefDatabase<PawnColumnDef>.GetNamedSilentFail("AutoWorkPriorities");

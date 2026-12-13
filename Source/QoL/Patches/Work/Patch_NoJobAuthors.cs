@@ -1,3 +1,4 @@
+using SadSeal.Common;
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
@@ -10,6 +11,9 @@ namespace SadSeal.MegaMod.QoL.Patches.Work
     [HarmonyPatch(typeof(WorkGiver_DoBill), "ClosestUnfinishedThingForBill")]
     public static class Patch_NoJobAuthors
     {
+        [HarmonyPrepare]
+        public static bool Prepare() => PatchTargets.HasMethod(typeof(WorkGiver_DoBill), "ClosestUnfinishedThingForBill");
+
         [ThreadStatic]
         internal static Verse.Pawn currentBillWorker;
 
@@ -45,6 +49,9 @@ namespace SadSeal.MegaMod.QoL.Patches.Work
     [HarmonyPatch(typeof(WorkGiver_DoBill), "FinishUftJob")]
     public static class Patch_NoJobAuthors_FinishUftJob
     {
+        [HarmonyPrepare]
+        public static bool Prepare() => PatchTargets.HasMethod(typeof(WorkGiver_DoBill), "FinishUftJob");
+
         public static bool Prefix(Verse.Pawn pawn, UnfinishedThing uft, Bill_ProductionWithUft bill, ref Job __result)
         {
             if (QoLModule.Instance?.IsEnabled != true || QoLModule.ModSettings?.noJobAuthors != true) return true;

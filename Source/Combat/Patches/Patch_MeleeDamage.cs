@@ -1,3 +1,4 @@
+using SadSeal.Common;
 using System.Collections.Generic;
 using HarmonyLib;
 using RimWorld;
@@ -8,6 +9,9 @@ namespace SadSeal.MegaMod.Combat.Patches
     [HarmonyPatch(typeof(Verb_MeleeAttackDamage), "DamageInfosToApply")]
     public static class Patch_Verb_MeleeAttackDamage_DamageInfosToApply
     {
+        [HarmonyPrepare]
+        public static bool Prepare() => PatchTargets.HasMethod(typeof(Verb_MeleeAttackDamage), "DamageInfosToApply");
+
         [HarmonyPostfix]
         public static void Postfix(ref IEnumerable<DamageInfo> __result)
         {

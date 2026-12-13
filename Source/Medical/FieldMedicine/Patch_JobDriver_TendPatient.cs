@@ -1,3 +1,4 @@
+using SadSeal.Common;
 using System.Collections.Generic;
 using HarmonyLib;
 using RimWorld;
@@ -54,6 +55,9 @@ namespace SadSeal.MegaMod.Medical.FieldMedicine
     [HarmonyPatch(typeof(JobDriver_TendPatient), "MakeNewToils")]
     public static class Patch_JobDriver_TendPatient_MakeNewToils
     {
+        [HarmonyPrepare]
+        public static bool Prepare() => PatchTargets.HasMethod(typeof(JobDriver_TendPatient), "MakeNewToils");
+
         public static void Postfix(JobDriver_TendPatient __instance, ref IEnumerable<Toil> __result)
         {
             if (!PatientInventoryMedicineHelper.TryGetPatientInventoryMedicine(__instance, out Pawn patient, out Medicine sourceMed))
