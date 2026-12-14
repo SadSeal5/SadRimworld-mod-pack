@@ -14,8 +14,10 @@ namespace SadSeal.MegaMod.Recipes.UI
         private ThingDef _selectedProduct;
         private string _label = string.Empty;
         private int _productCount = 1;
+        private string _productCountText = "1";
         private string _workAmount = "450";
         private int _minSkill = 0;
+        private string _minSkillText = "0";
         private List<string> _workbenchDefs = new List<string>();
         private List<string> _researchDefs = new List<string>();
         private List<WorkingIngredient> _ingredients = new List<WorkingIngredient>();
@@ -69,12 +71,16 @@ namespace SadSeal.MegaMod.Recipes.UI
             if (Widgets.ButtonText(new Rect(inRect.x + 90f, y, 26f, 24f), "-"))
             {
                 if (_productCount > 1) _productCount--;
+                _productCountText = _productCount.ToString();
             }
-            string pCntStr = Widgets.TextField(new Rect(inRect.x + 118f, y, 40f, 24f), _productCount.ToString());
-            if (int.TryParse(pCntStr, out int pc)) _productCount = Mathf.Max(1, pc);
+            // Keep the typed text in a field: re-deriving it from the int each frame
+            // snaps an emptied field back to the old value.
+            _productCountText = Widgets.TextField(new Rect(inRect.x + 118f, y, 40f, 24f), _productCountText);
+            if (int.TryParse(_productCountText, out int pc)) _productCount = Mathf.Max(1, pc);
             if (Widgets.ButtonText(new Rect(inRect.x + 160f, y, 26f, 24f), "+"))
             {
                 _productCount++;
+                _productCountText = _productCount.ToString();
             }
 
             Widgets.Label(new Rect(inRect.x + 205f, y + 2f, 85f, 24f), "MegaMod_Recipe_WorkAmountShort".Translate());
@@ -84,12 +90,14 @@ namespace SadSeal.MegaMod.Recipes.UI
             if (Widgets.ButtonText(new Rect(inRect.x + 485f, y, 26f, 24f), "-"))
             {
                 if (_minSkill > 0) _minSkill--;
+                _minSkillText = _minSkill.ToString();
             }
-            string skStr = Widgets.TextField(new Rect(inRect.x + 513f, y, 35f, 24f), _minSkill.ToString());
-            if (int.TryParse(skStr, out int sk)) _minSkill = Mathf.Clamp(sk, 0, 20);
+            _minSkillText = Widgets.TextField(new Rect(inRect.x + 513f, y, 35f, 24f), _minSkillText);
+            if (int.TryParse(_minSkillText, out int sk)) _minSkill = Mathf.Clamp(sk, 0, 20);
             if (Widgets.ButtonText(new Rect(inRect.x + 550f, y, 26f, 24f), "+"))
             {
                 if (_minSkill < 20) _minSkill++;
+                _minSkillText = _minSkill.ToString();
             }
             y += 32f;
 
