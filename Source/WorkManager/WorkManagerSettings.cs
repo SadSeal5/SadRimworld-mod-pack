@@ -97,6 +97,8 @@ namespace SadSeal.MegaMod.WorkManager
         public void ResetToDefaults()
         {
             ApplyPreset(WorkManagerPreset.Balanced);
+            // Presets leave this manual toggle alone, but "reset to defaults" must clear it too.
+            ForceManualPriorities = false;
         }
 
         public void ExposeData()

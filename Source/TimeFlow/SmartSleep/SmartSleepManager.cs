@@ -14,6 +14,7 @@ namespace SadSeal.MegaMod.TimeFlow.SmartSleep
         private static int checkInterval = 30;
         private static int lastCheckTick = -1;
         private static bool manualOverrideActive = false;
+        private static bool forcedByGameLastTick = false;
 
         public static void ResetState()
         {
@@ -22,6 +23,7 @@ namespace SadSeal.MegaMod.TimeFlow.SmartSleep
             lastSetSpeed = TimeSpeed.Normal;
             lastCheckTick = -1;
             manualOverrideActive = false;
+            forcedByGameLastTick = false;
         }
 
         public static void Postfix()
@@ -51,6 +53,22 @@ namespace SadSeal.MegaMod.TimeFlow.SmartSleep
                 || (Find.World != null && Find.GravshipController?.LandingAreaConfirmationInProgress == true))
             {
                 return;
+            }
+
+            // The game can slow time down on its own (raids, letters) when forced slowdown is not
+            // disabled. That is not a player choice: keep the fast-forward state and wait it out.
+            if (Find.TimeSlower != null && Find.TimeSlower.ForcedNormalSpeed)
+            {
+                forcedByGameLastTick = true;
+                return;
+            }
+            if (forcedByGameLastTick)
+            {
+                forcedByGameLastTick = false;
+                if (isSleepingFastForwarding && Find.TickManager.CurTimeSpeed == TimeSpeed.Normal)
+                {
+                    Find.TickManager.CurTimeSpeed = lastSetSpeed;
+                }
             }
 
             // If player manually changed speed during fast-forwarding, respect the player's choice!
