@@ -32,7 +32,9 @@ namespace SadSeal.MegaMod.Durability.Patches
             }
         }
 
-        public static void Postfix(List<Apparel> __state)
+        // Finalizer rather than Postfix: the flags must be restored even if the original method throws.
+        [HarmonyFinalizer]
+        public static void Finalizer(List<Apparel> __state)
         {
             if (__state == null) return;
 

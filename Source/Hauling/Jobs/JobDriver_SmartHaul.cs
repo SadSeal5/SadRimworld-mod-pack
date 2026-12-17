@@ -363,6 +363,10 @@ namespace SadSeal.MegaMod.Hauling.Jobs
 
                 if (pawn.Map == null)
                 {
+                    // Off the map, so nothing can be unloaded: drop the tracked cargo instead of
+                    // leaving it registered for a later job.
+                    HauledCargoTracker.Clear(pawn);
+                    hauledCargo.Clear();
                     return;
                 }
 
