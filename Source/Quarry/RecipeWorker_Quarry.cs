@@ -117,7 +117,10 @@ namespace SadSeal.MegaMod.Quarry
             {
                 Thing minedThing = ThingMaker.MakeThing(outputDef);
                 minedThing.stackCount = Mathf.Clamp(outputCount, 1, outputDef.stackLimit);
-                GenPlace.TryPlaceThing(minedThing, pos, map, ThingPlaceMode.Near);
+                if (!GenPlace.TryPlaceThing(minedThing, pos, map, ThingPlaceMode.Near))
+                {
+                    Log.Warning($"[MegaMod][Quarry] No free cell near {pos} for '{outputDef.defName}'; the output was lost.");
+                }
             }
         }
 

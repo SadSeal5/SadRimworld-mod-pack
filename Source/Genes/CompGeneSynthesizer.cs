@@ -207,20 +207,33 @@ namespace SadSeal.MegaMod.Genes
                 if (item?.def != def) continue;
 
                 int count = Mathf.Min(item.stackCount, remaining);
-                item.SplitOff(count).Destroy();
+                if (count >= item.stackCount)
+                {
+                    // Take the whole stack out of the container before destroying it,
+                    // so no destroyed stack is left behind to be counted again.
+                    innerContainer.Remove(item);
+                    item.Destroy();
+                }
+                else
+                {
+                    item.SplitOff(count).Destroy();
+                }
                 remaining -= count;
             }
         }
 
-        private void CompleteAndConsumeOrder(GeneSynthesisOrder order, IntVec3 pos, Map map)
+        // Returns false, and consumes nothing, when the product cannot be placed. The order then
+        // stays in the queue and is retried, instead of consuming materials and losing the pack.
+        private bool CompleteAndConsumeOrder(GeneSynthesisOrder order, IntVec3 pos, Map map)
         {
             if (order.Genes != null && order.Genes.Count > 0)
             {
                 Genepack pack = (Genepack)ThingMaker.MakeThing(ThingDefOf.Genepack);
                 pack.Initialize(order.Genes);
-                if (map != null && parent.Spawned)
+                if (map == null || !parent.Spawned || !GenPlace.TryPlaceThing(pack, pos, map, ThingPlaceMode.Near))
                 {
-                    GenPlace.TryPlaceThing(pack, pos, map, ThingPlaceMode.Near);
+                    Log.Warning($"[MegaMod][Genes] No free cell near the Gene Assembler for '{order.Label}'; the order stays queued.");
+                    return false;
                 }
 
                 SoundDefOf.GeneAssembler_Complete?.PlayOneShot(SoundInfo.InMap(parent));
@@ -237,6 +250,7 @@ namespace SadSeal.MegaMod.Genes
 
             ConsumeFromContainer(NeutroamineDef, order.NeutroamineCost);
             ConsumeFromContainer(ArchiteDef, order.ArchiteCost);
+            return true;
         }
 
         public void FinishCurrentOrder()
@@ -249,7 +263,10 @@ namespace SadSeal.MegaMod.Genes
             Map map = parent.Map;
             IntVec3 pos = parent.Position;
 
-            CompleteAndConsumeOrder(CurrentOrder, pos, map);
+            if (!CompleteAndConsumeOrder(CurrentOrder, pos, map))
+            {
+                return;
+            }
 
             if (OrderQueue != null && OrderQueue.Count > 0)
             {
@@ -259,7 +276,10 @@ namespace SadSeal.MegaMod.Genes
             // If the next order is instant craft and has all required materials, finish it too
             while (CurrentOrder != null && CurrentOrder.WorkRequired <= 0f && HasAllMaterials)
             {
-                CompleteAndConsumeOrder(CurrentOrder, pos, map);
+                if (!CompleteAndConsumeOrder(CurrentOrder, pos, map))
+                {
+                    break;
+                }
 
                 if (OrderQueue != null && OrderQueue.Count > 0)
                 {

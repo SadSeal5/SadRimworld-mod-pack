@@ -8,6 +8,16 @@ namespace SadSeal.MegaMod.Medical.Autopsy
 {
     public static class AutopsyHelper
     {
+        // Places an extracted product next to the bill doer. Returns false, with a warning, when
+        // there is no free cell nearby, so callers can keep the source and count only real results.
+        internal static bool TryPlaceProduct(Thing product, IntVec3 pos, Map map)
+        {
+            if (product == null || map == null) return false;
+            if (GenPlace.TryPlaceThing(product, pos, map, ThingPlaceMode.Near)) return true;
+            Log.Warning($"[MegaMod][Autopsy] No free cell near {pos} for '{product.def?.defName}'; the product was not extracted.");
+            return false;
+        }
+
         private static readonly Dictionary<string, string> OrganDefMapping = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             { "Heart", "Heart" },
@@ -96,24 +106,21 @@ namespace SadSeal.MegaMod.Medical.Autopsy
                 {
                     Thing steel = ThingMaker.MakeThing(ThingDefOf.Steel);
                     steel.stackCount = steelAmount;
-                    GenPlace.TryPlaceThing(steel, pos, map, ThingPlaceMode.Near);
-                    extractedCount++;
+                    if (TryPlaceProduct(steel, pos, map)) extractedCount++;
                 }
 
                 if (plasteelAmount > 0)
                 {
                     Thing plasteel = ThingMaker.MakeThing(ThingDefOf.Plasteel);
                     plasteel.stackCount = plasteelAmount;
-                    GenPlace.TryPlaceThing(plasteel, pos, map, ThingPlaceMode.Near);
-                    extractedCount++;
+                    if (TryPlaceProduct(plasteel, pos, map)) extractedCount++;
                 }
 
                 // Guaranteed component drop from mechanoid chassis (at least 1, scaling with body size)
                 int compAmount = Mathf.Max(1, Mathf.RoundToInt(pawn.BodySize * 0.8f));
                 Thing comp = ThingMaker.MakeThing(ThingDefOf.ComponentIndustrial);
                 comp.stackCount = compAmount;
-                GenPlace.TryPlaceThing(comp, pos, map, ThingPlaceMode.Near);
-                extractedCount++;
+                if (TryPlaceProduct(comp, pos, map)) extractedCount++;
 
                 Messages.Message("MegaMod_AutopsyMechanoidSuccess".Translate(billDoer.LabelShort, corpse.LabelShort, extractedCount),
                     MessageTypeDefOf.PositiveEvent, false);
@@ -150,7 +157,11 @@ namespace SadSeal.MegaMod.Medical.Autopsy
                     {
                         ThingDef stuff = dropDef.MadeFromStuff ? GenStuff.DefaultStuffFor(dropDef) : null;
                         Thing bionic = ThingMaker.MakeThing(dropDef, stuff);
-                        GenPlace.TryPlaceThing(bionic, pos, map, ThingPlaceMode.Near);
+                        if (!TryPlaceProduct(bionic, pos, map))
+                        {
+                            // Keep the part in the body rather than removing it and losing the product.
+                            continue;
+                        }
                         extractedCount++;
                     }
 
@@ -198,7 +209,11 @@ namespace SadSeal.MegaMod.Medical.Autopsy
                         {
                             ThingDef stuff = organDef.MadeFromStuff ? GenStuff.DefaultStuffFor(organDef) : null;
                             Thing organ = ThingMaker.MakeThing(organDef, stuff);
-                            GenPlace.TryPlaceThing(organ, pos, map, ThingPlaceMode.Near);
+                            if (!TryPlaceProduct(organ, pos, map))
+                            {
+                                // Leave the organ in place: it is not marked missing unless it was extracted.
+                                continue;
+                            }
                             extractedCount++;
                         }
 
