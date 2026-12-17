@@ -91,7 +91,7 @@ namespace SadSeal.MegaMod.Medical.Autopsy
                 for (int i = 0; i < worn.Count; i++)
                 {
                     innerPawn.apparel.Remove(worn[i]);
-                    GenPlace.TryPlaceThing(worn[i], pos, map, ThingPlaceMode.Near);
+                    AutopsyHelper.TryPlaceProduct(worn[i], pos, map);
                 }
             }
 
@@ -101,7 +101,7 @@ namespace SadSeal.MegaMod.Medical.Autopsy
                 for (int i = 0; i < eq.Count; i++)
                 {
                     innerPawn.equipment.Remove(eq[i]);
-                    GenPlace.TryPlaceThing(eq[i], pos, map, ThingPlaceMode.Near);
+                    AutopsyHelper.TryPlaceProduct(eq[i], pos, map);
                 }
             }
 
