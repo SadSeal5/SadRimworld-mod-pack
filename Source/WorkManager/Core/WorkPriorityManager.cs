@@ -105,6 +105,73 @@ namespace SadSeal.MegaMod.WorkManager.Core
             originalPriorities.Remove(pawn);
         }
 
+        private void RestoreUntrackedPawns(WorkManagerGameComponent comp)
+        {
+            // Pawns that left automation (opted out, died, changed faction) get their original priorities back.
+            foreach (var tracked in new List<Pawn>(originalPriorities.Keys))
+            {
+                if (tracked.Destroyed || tracked.Dead)
+                {
+                    originalPriorities.Remove(tracked);
+                    continue;
+                }
+
+                bool optedOut = comp != null && !comp.IsPawnPriorityEnabled(tracked);
+                bool lostColonist = tracked.Faction != Faction.OfPlayer;
+                if ((optedOut || lostColonist) && tracked.MapHeld == map)
+                {
+                    RestorePawnPriorities(tracked);
+                }
+            }
+        }
+
+        // Save support: the originals are written into the game component so they survive a save and load.
+        public static List<OriginalPriorityEntry> CaptureOriginalPriorities()
+        {
+            var entries = new List<OriginalPriorityEntry>();
+            foreach (var pair in originalPriorities)
+            {
+                Pawn pawn = pair.Key;
+                if (pawn == null || pawn.Destroyed || pawn.Dead) continue;
+
+                foreach (var priority in pair.Value)
+                {
+                    if (priority.Key == null) continue;
+                    entries.Add(new OriginalPriorityEntry
+                    {
+                        pawn = pawn,
+                        workTypeDefName = priority.Key.defName,
+                        priority = priority.Value
+                    });
+                }
+            }
+            return entries;
+        }
+
+        public static void RestoreOriginalPriorities(List<OriginalPriorityEntry> entries)
+        {
+            if (entries == null) return;
+
+            for (int i = 0; i < entries.Count; i++)
+            {
+                OriginalPriorityEntry entry = entries[i];
+                if (entry == null || entry.pawn == null || entry.pawn.Destroyed || entry.pawn.Dead) continue;
+
+                WorkTypeDef workType = DefDatabase<WorkTypeDef>.GetNamedSilentFail(entry.workTypeDefName);
+                if (workType == null) continue;
+
+                if (!originalPriorities.TryGetValue(entry.pawn, out var saved))
+                {
+                    saved = new Dictionary<WorkTypeDef, int>();
+                    originalPriorities[entry.pawn] = saved;
+                }
+                if (!saved.ContainsKey(workType))
+                {
+                    saved[workType] = entry.priority;
+                }
+            }
+        }
+
         private static void RestoreAllTracked()
         {
             if (originalPriorities.Count == 0) return;
@@ -155,6 +222,12 @@ namespace SadSeal.MegaMod.WorkManager.Core
 
             ClearDirty();
 
+            var comp = WorkManagerGameComponent.Instance;
+
+            // Runs before the early returns below, so pawns that left automation still get
+            // their original priorities back even when this map has no free colonists.
+            RestoreUntrackedPawns(comp);
+
             // Manual priorities (1-4) must be active for assigned priorities to
             // have any effect. Never flip this core game setting silently unless
             // the player explicitly opted in.
@@ -163,8 +236,6 @@ namespace SadSeal.MegaMod.WorkManager.Core
                 if (!settings.ForceManualPriorities) return;
                 Current.Game.playSettings.useWorkPriorities = true;
             }
-
-            var comp = WorkManagerGameComponent.Instance;
 
             // Collect capable player colonists on this map
             capablePawns.Clear();
@@ -179,23 +250,6 @@ namespace SadSeal.MegaMod.WorkManager.Core
                 if (comp != null && !comp.IsPawnPriorityEnabled(pawn)) continue;
 
                 capablePawns.Add(pawn);
-            }
-
-            // Pawns that left automation (opted out, died, changed faction) get their original priorities back.
-            foreach (var tracked in new List<Pawn>(originalPriorities.Keys))
-            {
-                if (tracked.Destroyed || tracked.Dead)
-                {
-                    originalPriorities.Remove(tracked);
-                    continue;
-                }
-
-                bool optedOut = comp != null && !comp.IsPawnPriorityEnabled(tracked);
-                bool lostColonist = tracked.Faction != Faction.OfPlayer;
-                if ((optedOut || lostColonist) && tracked.MapHeld == map)
-                {
-                    RestorePawnPriorities(tracked);
-                }
             }
 
             if (capablePawns.Count == 0) return;
