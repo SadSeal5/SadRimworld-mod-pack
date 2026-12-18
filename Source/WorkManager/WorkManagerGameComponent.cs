@@ -133,6 +133,19 @@ namespace SadSeal.MegaMod.WorkManager
 
             if (disabledPawnPriorities == null) disabledPawnPriorities = new HashSet<int>();
             if (disabledPawnSchedules == null) disabledPawnSchedules = new HashSet<int>();
+
+            // Original work priorities the player set before automation overwrote them.
+            List<OriginalPriorityEntry> originalEntries = null;
+            if (Scribe.mode == LoadSaveMode.Saving)
+            {
+                originalEntries = WorkPriorityManager.CaptureOriginalPriorities();
+            }
+            Scribe_Collections.Look(ref originalEntries, "originalPriorities", LookMode.Deep);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                WorkPriorityManager.RestoreOriginalPriorities(originalEntries);
+                originalEntries = null;
+            }
         }
     }
 }
